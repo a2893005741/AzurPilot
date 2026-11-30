@@ -30,11 +30,18 @@ Pages:
 
 from module.base.timer import Timer
 from module.combat.combat import Combat
+from module.log_res import LogRes
 from module.logger import logger
 from module.meta_reward.assets import *
-from module.os_ash.assets import DOSSIER_LIST
+from module.ocr.ocr import Digit
+from module.os_ash.assets import (ASH_SHOWDOWN, BEACON_MY, DOSSIER_LIST,
+                                  META_MAIN_BEACON_ENTRANCE)
 from module.ui.page import page_meta
 from module.ui.ui import UI
+
+
+BEACON_REWARD_SERVERS = ('cn', 'en', 'jp')
+OCR_META_SYNC_PT = Digit(META_SYNC_PT, letter=(255, 255, 255), threshold=128, name='OCR_META_SYNC_PT')
 
 
 class BeaconReward(Combat, UI):
@@ -52,6 +59,60 @@ class BeaconReward(Combat, UI):
     配置项:
         OpsiAshBeacon_AutoCollectShip: 是否自动收取 META 舰船
     """
+    def record_meta_sync_pt(self):
+        """读取当前同步页截图，有效时记录当期累计同步点数。"""
+        pt = OCR_META_SYNC_PT.ocr(self.device.image)
+        if getattr(OCR_META_SYNC_PT, 'last_valid', False) and 0 <= pt <= 200000:
+            LogRes(self.config).record('MetaPt', pt, observed=True)
+            logger.attr('META同步值', pt)
+            return pt
+        return None
+
+    def beacon_sync_enter(self, skip_first_screenshot=True):
+        """通过「资讯同步」进入同步页并读取点数。
+
+        Pages:
+            in: BEACON_LIST，或相邻的信标入口、支援列表
+            out: REWARD_CHECK（成功时）
+        """
+        return self._sync_page_enter(skip_first_screenshot, from_research=False)
+
+    def beacon_sync_record(self):
+        """从信标相关页面采集点数；没有缓存截图时先截图。"""
+        return self.beacon_sync_enter()
+
+    def _sync_page_enter(self, skip_first_screenshot, *, from_research):
+        """通过当前页面的同步入口进入 REWARD_CHECK；超时不影响主任务。"""
+        timeout = Timer(8).start()
+        skip_first_screenshot = skip_first_screenshot and getattr(self.device, 'image', None) is not None
+        while True:
+            if skip_first_screenshot:
+                skip_first_screenshot = False
+            else:
+                self.device.screenshot()
+
+            if self.appear(REWARD_CHECK, offset=(20, 20)):
+                self.record_meta_sync_pt()
+                return True
+            if timeout.reached():
+                logger.warning('[META-同步] 等待同步页超时，跳过点数采集')
+                return False
+
+            if from_research:
+                if (self.appear_then_click(REWARD_ENTER, offset=(20, 20), interval=2)
+                        or self.appear_then_click(SYNC_ENTER, offset=(20, 20), interval=2)
+                        or (self.config.SERVER == 'en'
+                            and self.appear_then_click(SYNC_ENTER2, offset=(20, 20), interval=2))):
+                    continue
+            else:
+                if self.appear_then_click(BEACON_SYNC_ENTER, offset=(20, 20), interval=2):
+                    continue
+                if self.appear_then_click(BEACON_MY, offset=(20, 20), interval=2):
+                    continue
+                if self.appear(ASH_SHOWDOWN, offset=(30, 30), interval=2):
+                    self.device.click(META_MAIN_BEACON_ENTRANCE)
+                    continue
+
     def meta_reward_notice_appear(self):
         """检查 META 奖励提示红点是否出现。
 
@@ -91,6 +152,7 @@ class BeaconReward(Combat, UI):
             # 结束判断：REWARD_CHECK 出现且 REWARD_RECEIVE 变为灰色
             if self.appear(REWARD_CHECK, offset=(20, 20)) and \
                     self.image_color_count(REWARD_RECEIVE, color=(49, 52, 49), threshold=30, count=400):
+                self.record_meta_sync_pt()
                 break
 
             if self.appear_then_click(REWARD_ENTER, offset=(20, 20), interval=3):
@@ -257,9 +319,7 @@ class BeaconReward(Combat, UI):
             in: 任意页面
             out: page_meta
         """
-        if self.config.SERVER in ['cn', 'en', 'jp']:
-            pass
-        else:
+        if self.config.SERVER not in BEACON_REWARD_SERVERS:
             logger.info(f'[META-同步] MetaReward不支持 {self.config.SERVER} 服务器，请联系服务器维护者')
             return
 
@@ -279,6 +339,8 @@ class BeaconReward(Combat, UI):
             self.meta_reward_receive()
         else:
             logger.info('[META-同步] 未找到META奖励红点')
+            # 支援也会排入领奖流程；没有红点时，从当前研究室页面采集。
+            self._sync_page_enter(skip_first_screenshot=True, from_research=True)
 
 
 class DossierReward(Combat, UI):

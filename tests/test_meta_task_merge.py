@@ -74,6 +74,25 @@ class MetaTaskMergeTests(unittest.TestCase):
         runner.config.task_delay.assert_called_once_with(server_update=True)
         self.assertEqual(runner.ui_goto_main.call_count, 2)
 
+    def test_sync_collection_runs_after_restore_only_without_beacon_rewards(self):
+        for mode, assist, should_collect in (('current', False, True), ('current', True, False),
+                                             ('current_dossier_only', False, False)):
+            with self.subTest(mode=mode, assist=assist):
+                runner = self.runner(assist=assist)
+                runner.config.OpsiAshBeacon_AttackMode = mode
+                runner.device.image = object()
+                runner.appear = lambda button, **kwargs: button is BEACON_LIST
+                events = []
+                runner.handle_ash_equipment_after.side_effect = lambda: events.append('恢复装备')
+                runner.ui_goto_main.side_effect = lambda: events.append('返回主页')
+                with patch('module.os_ash.meta.BeaconReward') as reward:
+                    collect = reward.return_value.beacon_sync_record
+                    collect.side_effect = lambda: events.append('采集点数')
+                    runner.run()
+                expected = ['恢复装备', '采集点数', '返回主页', '返回主页'] if should_collect else [
+                    '恢复装备', '返回主页', '返回主页']
+                self.assertEqual(events, expected)
+
     def test_incomplete_assist_still_runs_beacon_and_retries(self):
         runner = self.runner(complete=False)
         runner.run()

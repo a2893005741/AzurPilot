@@ -15,7 +15,8 @@ from module.combat.combat import BATTLE_PREPARATION
 from module.config.config import TaskEnd
 from module.config.time_source import now as current_time
 from module.logger import logger
-from module.meta_reward.meta_reward import MetaReward
+from module.meta_reward.assets import BEACON_SYNC_ENTER
+from module.meta_reward.meta_reward import BEACON_REWARD_SERVERS, BeaconReward, MetaReward
 from module.ocr.ocr import Digit, DigitCounter
 from module.os_ash.ash import AshCombat
 from module.os_ash.assets import *
@@ -918,6 +919,16 @@ class OpsiAshBeacon(Meta):
             self.handle_ash_equipment_after()
             raise
         self.handle_ash_equipment_after()
+        # 已排入信标领奖时，在研究室同步页只采一次；档案领奖不会读取当期信标点数。
+        if (_server_support()
+                and self.config.OpsiAshBeacon_AttackMode != 'current_dossier_only'
+                and not ('beacon' in self._meta_receive and server.server in BEACON_REWARD_SERVERS)
+                and getattr(self.device, 'image', None) is not None
+                and (self.appear(BEACON_SYNC_ENTER, offset=(20, 20))
+                     or self.appear(BEACON_LIST, offset=(20, 20))
+                     or self.appear(BEACON_MY, offset=(20, 20))
+                     or self.appear(ASH_SHOWDOWN, offset=(30, 30)))):
+            BeaconReward(self.config, self.device).beacon_sync_record()
         self.ui_goto_main()
 
         with self.config.multi_set():

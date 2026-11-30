@@ -26,7 +26,7 @@ CATEGORY_INFO = {
     },
     'action': {
         'label': '大世界趋势',
-        'description': '行动力、行动力资产、海里数、作战补给凭证与特别兑换凭证的时间线。',
+        'description': '行动力、行动力资产、海里数、作战补给凭证、特别兑换凭证与 META 点数的时间线。',
     },
     'opsi': {
         'label': '大世界总结',
@@ -93,6 +93,7 @@ RESOURCE_MEANINGS = {
     'ActionPoint': '行动力当前值；total 为总行动力（含储备）。',
     'YellowCoin': '作战补给凭证当前值。',
     'PurpleCoin': '特别兑换凭证当前值。',
+    'MetaPt': '当期余烬 META 累计同步点数当前值。',
     'Distance': '本月大世界累计海里数。',
     'ActionAsset': '本月行动力资产（行动力与储备折算值）。',
 }
@@ -183,6 +184,7 @@ SERIES_INFO = {
         'distance': ('海里', '大世界本月累计海里数。'),
         'yellow_coins': ('个', '作战补给凭证数量。'),
         'purple_coins': ('个', '特别兑换凭证数量。'),
+        'meta_pt': ('点', '当期余烬 META 累计同步点数。'),
     },
     'commission': {
         'Gem': ('个', '每次委托结算获得的钻石。'),

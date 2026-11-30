@@ -566,6 +566,7 @@ Dashboard:
       - ActionPoint
       - YellowCoin
       - PurpleCoin
+      - MetaPt
       - Core
       - Medal
       - Merit

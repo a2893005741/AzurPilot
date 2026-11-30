@@ -325,7 +325,7 @@ class LogsParams(InstanceParams):
 class StatisticsParams(InstanceParams):
     """单资源图表统计请求参数模型。"""
     days: StrictInt = Field(default=7, ge=1, le=90)
-    resource: Literal['Oil', 'Coin', 'Gem', 'Cube', 'Pt', 'ActionPoint', 'Core', 'Medal', 'Merit', 'GuildCoin', 'YellowCoin', 'PurpleCoin'] = 'Oil'
+    resource: Literal['Oil', 'Coin', 'Gem', 'Cube', 'Pt', 'ActionPoint', 'Core', 'Medal', 'Merit', 'GuildCoin', 'YellowCoin', 'PurpleCoin', 'MetaPt'] = 'Oil'
 
 
 class StatisticsReportParams(InstanceParams):

@@ -150,6 +150,29 @@ class McpStatisticsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(30, len(full_oil['points']))
         self.assertFalse(full_oil['truncated'])
 
+    async def test_meta_pt_in_action_only_and_collapses_carry_forward(self):
+        with self.database():
+            for day, resources in [(1, {'Oil': 10}), (2, {'MetaPt': 120}), (3, {'Oil': 20}),
+                                   (4, {'MetaPt': 0}), (5, {'Oil': 30}), (6, {'Oil': 40})]:
+                self.assertTrue(resource_stats.record_resource_snapshot(
+                    'demo', resources, observed_at=datetime(2026, 11, day), carry_forward=True))
+            self.assertTrue(resource_stats.record_resource_snapshot(
+                'demo', {'MetaPt': 500}, observed_at=datetime(2026, 12, 1)))
+            hidden = resource_stats.get_resource_timeline('demo', limit=1, include_opsi=False)
+            self.assertIsNone(hidden[0]['meta_pt'])
+
+        action = await self.data('azurpilot_get_statistics', instance='demo', category='action', month='2026-11')
+        meta = next(item for item in action['series'] if item['key'] == 'meta_pt')
+        self.assertEqual(('META 点数', '点', 3), (meta['label'], meta['unit'], meta['point_count']))
+        self.assertEqual([
+            {'time': '2026-11-02 00:00:00', 'value': 120.0, 'source': 'resource'},
+            {'time': '2026-11-04 00:00:00', 'value': 0.0, 'source': 'resource'},
+            {'time': '2026-11-06 00:00:00', 'value': 0.0, 'source': 'resource'},
+        ], meta['points'])
+        resources = await self.data('azurpilot_get_statistics', instance='demo', category='resources',
+                                    month='2026-11', period='month')
+        self.assertNotIn('meta_pt', {item['key'] for item in resources['series']})
+
     async def test_empty_categories_return_hint_and_stable_keys(self):
         cases = {
             'opsi': 'battles',

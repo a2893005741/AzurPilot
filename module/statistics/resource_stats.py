@@ -36,15 +36,18 @@ RESOURCE_COLUMNS = {
     'ActionPoint': 'action_point',
     'YellowCoin': 'yellow_coin',
     'PurpleCoin': 'purple_coin',
+    'MetaPt': 'meta_pt',
 }
+
+_OPSI_COLUMNS = ('action_point', 'yellow_coin', 'purple_coin', 'meta_pt')
 
 # 快照写入语句写成完整字面量，数值全部走命名参数绑定；
 # 列顺序须与 RESOURCE_COLUMNS 一致，由 tests/test_resource_snapshot_sql.py 校验
 _SNAPSHOT_INSERT_SQL = (
     'INSERT INTO resource_snapshots '
-    '(instance,ts,oil,coin,gem,pt,cube,core,medal,merit,guild_coin,action_point,yellow_coin,purple_coin) '
+    '(instance,ts,oil,coin,gem,pt,cube,core,medal,merit,guild_coin,action_point,yellow_coin,purple_coin,meta_pt) '
     'VALUES (:instance,:ts,:oil,:coin,:gem,:pt,:cube,:core,:medal,:merit,:guild_coin,:action_point,'
-    ':yellow_coin,:purple_coin)'
+    ':yellow_coin,:purple_coin,:meta_pt)'
 )
 
 
@@ -145,7 +148,7 @@ def get_resource_timeline(
         limit: 最大返回条数
         since: 起始时间（ISO 文本，含）。为空表示不限
         until: 结束时间（ISO 文本，含）。为空表示不限
-        include_opsi: 是否返回大世界三列（行动力/黄币/紫币）。
+        include_opsi: 是否保留大世界趋势资源的值（行动力、两种凭证与 META 点数）。
         columns: 只读取这些资源列（``RESOURCE_COLUMNS`` 的值），每行只含 ``ts`` 与这些列；
             为空时读取整行。一个月十几万行时，整行转字典是取数的主要开销。
 
@@ -153,7 +156,7 @@ def get_resource_timeline(
         list[dict]: 按时间排序的快照列表，每个包含:
             - ts: ISO 格式时间戳
             - oil, coin, gem, pt, cube, core, medal, merit, guild_coin,
-              action_point, yellow_coin, purple_coin: 资源数值（可能为 None）
+              action_point, yellow_coin, purple_coin, meta_pt: 资源数值（可能为 None）
 
     Raises:
         ValueError: columns 含未知列名（列名会拼进 SQL，必须来自白名单）。
@@ -182,18 +185,19 @@ def get_resource_timeline(
                     (*params, limit),
                 ).fetchall()
                 result = [dict(zip(names, row)) for row in rows]
-                result.reverse()
-                return result
-            rows = conn.execute(
-                f'SELECT * FROM resource_snapshots WHERE {where} ORDER BY id DESC LIMIT ?',
-                (*params, limit),
-            ).fetchall()
-            if include_opsi:
-                result = [_overlay_opsi_snapshot(dict(row)) for row in rows]
             else:
+                rows = conn.execute(
+                    f'SELECT * FROM resource_snapshots WHERE {where} ORDER BY id DESC LIMIT ?',
+                    (*params, limit),
+                ).fetchall()
                 result = [dict(row) for row in rows]
-                for item in result:
-                    item.update(action_point=None, yellow_coin=None, purple_coin=None)
+                if include_opsi:
+                    result = [_overlay_opsi_snapshot(item) for item in result]
+            if not include_opsi:
+                hidden = dict.fromkeys(column for column in _OPSI_COLUMNS if columns is None or column in columns)
+                if hidden:
+                    for item in result:
+                        item.update(hidden)
             result.reverse()
             return result
     except Exception as e:

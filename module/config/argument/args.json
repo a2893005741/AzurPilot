@@ -140,6 +140,22 @@
         "validate": "datetime"
       }
     },
+    "MetaPt": {
+      "Value": {
+        "type": "input",
+        "value": 0
+      },
+      "Color": {
+        "type": "input",
+        "value": "^EC4899",
+        "display": "hide"
+      },
+      "Record": {
+        "type": "datetime",
+        "value": "2020-01-01 00:00:00",
+        "validate": "datetime"
+      }
+    },
     "Core": {
       "Value": {
         "type": "input",

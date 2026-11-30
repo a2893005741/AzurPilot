@@ -87,6 +87,7 @@ Overview:
   Pt:
   YellowCoin:
   PurpleCoin:
+  MetaPt:
   ActionPoint:
   Merit:
   Medal:
@@ -129,6 +130,8 @@ Dashboard:
   Pt:
   YellowCoin:
   PurpleCoin:
+  MetaPt:
+  MetaPtHelp:
   ActionPoint:
   Merit:
   Medal:

@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 from Crypto.Cipher import AES
 
-from module.persistence.database import BusinessDatabase
+from module.persistence.database import BusinessDatabase, create_schema
 from module.persistence.migration import MigrationError, assert_no_workers
 from module.persistence.snapshots import read_month, read_ship, save_month
 from module.scheduler.store import ProgramStore, ConflictError
@@ -507,6 +507,42 @@ class MigrationTests(unittest.TestCase):
                 self.database.ensure_ready()
         self.assertFalse(self.database.path.exists())
         self.assertFalse(self.database.marker.exists())
+
+    def test_v1_upgrade_keeps_snapshots_and_repairs_stale_marker_after_commit(self):
+        with closing(sqlite3.connect(self.database.path)) as connection, connection:
+            create_schema(connection)
+            connection.execute('ALTER TABLE resource_snapshots DROP COLUMN meta_pt')
+            connection.execute('PRAGMA user_version=1')
+            connection.execute("INSERT INTO storage_migrations VALUES(1,'2026-10-01','source-v1')")
+            connection.execute("INSERT INTO storage_instances VALUES('inst')")
+            connection.execute("INSERT INTO resource_snapshots(instance,ts,oil) VALUES('inst','2026-10-01',123)")
+        self.database.marker.write_text('1\nsource-v1\n', encoding='utf-8')
+
+        with patch('module.persistence.migration.migrate') as migrate:
+            with patch.object(self.database, '_write_marker', side_effect=OSError('模拟升级后未写入标记')):
+                with self.assertRaises(OSError):
+                    self.database.ensure_ready()
+            recovered = BusinessDatabase(self.config)
+            recovered.ensure_ready()
+            migrate.assert_not_called()
+
+        with closing(sqlite3.connect(recovered.path)) as connection:
+            self.assertEqual(2, connection.execute('PRAGMA user_version').fetchone()[0])
+            self.assertEqual([(1, 'source-v1'), (2, 'source-v1')], connection.execute(
+                'SELECT version, source_digest FROM storage_migrations ORDER BY version').fetchall())
+            self.assertEqual([(123, None)], connection.execute('SELECT oil, meta_pt FROM resource_snapshots').fetchall())
+        self.assertEqual('2\nsource-v1\n', recovered.marker.read_text(encoding='utf-8'))
+
+    def test_first_migration_copies_legacy_resource_snapshot_without_meta_pt(self):
+        source = self.config / 'azurstats_local.db'
+        with closing(sqlite3.connect(source)) as connection, connection:
+            connection.execute('CREATE TABLE resource_snapshots (id INTEGER PRIMARY KEY, instance TEXT, ts TEXT, oil INTEGER)')
+            connection.execute("INSERT INTO resource_snapshots VALUES(1,'inst','2026-10-01',123)")
+        self.database.ensure_ready()
+
+        with closing(sqlite3.connect(self.database.path)) as connection:
+            self.assertEqual(2, connection.execute('PRAGMA user_version').fetchone()[0])
+            self.assertEqual([(123, None)], connection.execute('SELECT oil, meta_pt FROM resource_snapshots').fetchall())
 
     def test_marker_crash_repairs_from_migration_record_and_missing_database_never_reimports(self):
         self.old_cl1({'battle_count': 1})

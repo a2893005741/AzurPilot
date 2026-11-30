@@ -71,6 +71,18 @@ class ResourceFlowTests(unittest.TestCase):
         self.assertEqual(0, result['total'])
         self.assertIsNone(next(item for item in result['resources'] if item['key'] == 'Coin')['current'])
 
+    def test_meta_pt_period_reset_is_adjustment_not_expense(self):
+        with flow.task_session('testpilot', 'OpsiAshAssist'):
+            flow.observe(self.config, 'MetaPt', 1200)
+            flow.observe(self.config, 'MetaPt', 0)
+        result = self.report(resource='MetaPt')
+        meta = next(item for item in result['resources'] if item['key'] == 'MetaPt')
+        self.assertEqual(('META 点数', 0, 0, -1200),
+                         (meta['label'], meta['current'], meta['expense'], meta['adjustment']))
+        self.assertEqual([], result['flows'])
+        self.assertEqual([('adjustment', '活动切换或库存校正', 'Unattributed')],
+                         [(entry['evidence'], entry['operation'], entry['task']) for entry in result['entries']])
+
     def test_event_shop_pt_spending_is_not_an_event_reset(self):
         with flow.task_session('testpilot', 'EventShop'):
             flow.observe(self.config, 'Pt', 1500)

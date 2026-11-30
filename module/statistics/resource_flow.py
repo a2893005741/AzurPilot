@@ -24,6 +24,7 @@ LABELS = {
     'Oil': '石油', 'Coin': '物资', 'Gem': '钻石', 'Cube': '心智魔方', 'Pt': '活动 PT',
     'Core': '核心数据', 'Medal': '荣誉勋章', 'Merit': '功勋', 'GuildCoin': '舰队币',
     'ActionPoint': '行动力', 'YellowCoin': '作战补给凭证', 'PurpleCoin': '特别兑换凭证',
+    'MetaPt': 'META 点数',
     'Chip': '心智单元', 'Food': '后宅粮食',
     'URPt': '活动 UR 点数', 'FurnitureCoin': '家具币', 'GachaTicket': '建造券',
 }
@@ -152,9 +153,9 @@ def _apply_observe(connection, instance, resource, value, stamp, run_id, task):
             (instance, resource, baseline['ts'], baseline['ts'], baseline['cursor'], stamp)).fetchone()[0]
         residual = value - baseline['value'] - known
         same_run = run_id is not None and baseline['run_id'] == run_id
-        # PT 跨活动归零不属于消费；读取任务也不能认领离线恢复和跨任务变化。
-        reset = (resource == 'Pt' and value < baseline['value'] and not known
-                 and not (same_run and task == 'EventShop'))
+        # META 累计点数降低只记调整；活动 PT 仍可在活动商店消费。
+        reset = (value < baseline['value'] and not known
+                 and (resource == 'MetaPt' or resource == 'Pt' and not (same_run and task == 'EventShop')))
         if residual:
             owner = task if same_run and not reset else 'Unattributed'
             operation = '活动切换或库存校正' if reset else '任务内库存变化' if same_run else '跨任务或离线变化'
@@ -207,10 +208,12 @@ def report(instance, start, end, resource=None, task=None, offset=0, limit=100, 
         if resource:
             filters += ' AND resource=?'
             params.append(resource)
+        # META 换期调整保留在库存调整额和流水明细，不画成支出流向。
         flows = [dict(row) for row in connection.execute(f'''SELECT resource, task, operation, evidence,
             SUM(CASE WHEN amount>0 THEN amount ELSE 0 END) income,
             SUM(CASE WHEN amount<0 THEN -amount ELSE 0 END) expense, COUNT(*) count
-            FROM resource_flows WHERE {filters} GROUP BY resource, task, operation, evidence
+            FROM resource_flows WHERE {filters} AND NOT (resource='MetaPt' AND evidence='adjustment')
+             GROUP BY resource, task, operation, evidence
             ORDER BY resource, task, operation''', params)]
         total = connection.execute(f'SELECT COUNT(*) FROM resource_flows WHERE {filters}', params).fetchone()[0]
         entries = [dict(row) for row in connection.execute(f'''SELECT id, ts, resource, amount, task,

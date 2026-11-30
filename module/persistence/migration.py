@@ -483,6 +483,7 @@ def import_database(connection, path, kind, original, decoder):
                 register_instance(connection, values.get('instance'))
                 if set(values) - columns:
                     raise MigrationError(f'旧 {table} 含无法投影的业务列，未切换总库')
+                # 只复制旧表已有的列，新列（如 meta_pt）使用目标表的默认值。
                 projected = {key: value for key, value in values.items() if key in columns}
                 target_id = insert(connection, table, projected)
                 inserted = dict(connection.execute(f'SELECT * FROM {table} WHERE rowid=?', (target_id,)).fetchone())
@@ -509,7 +510,9 @@ def import_database(connection, path, kind, original, decoder):
 def import_scheduler(connection, source, tables, instance):
     """转换旧调度器数据库中的定义和运行状态。"""
     if 'scheduler_programs' in tables:
-        if source.execute('PRAGMA user_version').fetchone()[0] != VERSION or source.execute('PRAGMA foreign_key_check').fetchone():
+        # v2 只新增资源快照列，v1 调度切片仍可直接导入。
+        if (source.execute('PRAGMA user_version').fetchone()[0] not in (1, VERSION)
+                or source.execute('PRAGMA foreign_key_check').fetchone()):
             raise MigrationError('旧调度切片的版本或引用无效')
         from module.persistence.scheduler import copy_scheduler
         copy_scheduler(source, connection, instance)

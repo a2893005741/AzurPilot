@@ -177,7 +177,8 @@ class RuntimeService:
         order = {task: index for index, task in enumerate(priority)}
         tasks.sort(key=lambda item: (-1, 0) if item['state'] == 'running' else
                    (0, order.get(item['name'], len(order))) if item['pending'] else (1, item['nextRun']))
-        resources = [{'name': name, 'label': self.configs.translate(f'{name}._info.name'),
+        resources = [{'name': name, 'label': self.configs.translate(
+                         'Gui.Dashboard.MetaPt' if name == 'MetaPt' else f'{name}._info.name'),
                       'value': values.get('Value'), 'limit': values.get('Limit'), 'total': values.get('Total'),
                       'record': values.get('Record')}
                      for name, values in data.get('Dashboard', {}).items() if 'Value' in values]
@@ -315,9 +316,9 @@ class RuntimeService:
         from module.statistics.resource_stats import get_resource_timeline, RESOURCE_COLUMNS
         key = RESOURCE_COLUMNS[resource]
         cutoff = (datetime.now() - timedelta(days=days)).isoformat(sep=' ')
-        # 只有大世界货币需要解密密文列，其余资源跳过。
+        # 大世界资源仅在查询对应资源时返回。
         rows = get_resource_timeline(instance=instance, limit=5000,
-                                     include_opsi=resource in ('ActionPoint', 'YellowCoin', 'PurpleCoin'))
+                                     include_opsi=resource in ('ActionPoint', 'YellowCoin', 'PurpleCoin', 'MetaPt'))
         points = [{'time': row['ts'], 'value': row.get(key)} for row in rows
                   if str(row['ts']).replace('T', ' ') >= cutoff and row.get(key) is not None]
         return {'instance': instance, 'resource': resource, 'points': points,

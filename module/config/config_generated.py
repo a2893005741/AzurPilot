@@ -43,6 +43,11 @@ class GeneratedConfig:
     PurpleCoin_Color = '^7700BB'
     PurpleCoin_Record = datetime.datetime(2020, 1, 1, 0, 0)
 
+    # 配置组 `MetaPt`
+    MetaPt_Value = 0
+    MetaPt_Color = '^EC4899'
+    MetaPt_Record = datetime.datetime(2020, 1, 1, 0, 0)
+
     # 配置组 `ActionPoint`
     ActionPoint_Value = 0
     ActionPoint_Total = 0

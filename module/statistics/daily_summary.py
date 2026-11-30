@@ -43,6 +43,7 @@ RESOURCE_LABELS = {
     'ActionPoint': '行动力',
     'YellowCoin': '作战补给凭证',
     'PurpleCoin': '特别兑换凭证',
+    'MetaPt': 'META 点数',
 }
 
 

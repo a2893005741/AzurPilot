@@ -9,13 +9,14 @@ import time
 import weakref
 from contextlib import contextmanager, closing
 from contextvars import ContextVar
+from datetime import datetime
 from functools import wraps
 from pathlib import Path
 from uuid import uuid4
 
 from module.config.transaction import config_transaction
 
-VERSION = 1
+VERSION = 2
 DEFAULT_DIRECTORY = Path(__file__).resolve().parents[2] / 'config'
 # 单次取锁等待片段：写锁争用时按片段反复尝试，而不是一次等满整个预算。
 BUSY_WAIT_SLICE = 0.05
@@ -190,17 +191,22 @@ class BusinessDatabase:
                 raise ValueError('总库路径不能是符号链接')
             if self.path.is_file():
                 logger.info('[存储] 检查已有总库的版本与迁移记录：%s', self.path)
-                with closing(sqlite3.connect(self.path.as_uri() + '?mode=ro', uri=True)) as connection:
+                uri = self.path.as_uri()
+                with closing(sqlite3.connect(uri + '?mode=ro', uri=True)) as connection:
                     version = connection.execute('PRAGMA user_version').fetchone()[0]
-                    if version != VERSION:
+                    if version not in (1, VERSION):
                         raise ValueError(f'不支持的总库版本：{version}')
-                    row = connection.execute('SELECT source_digest FROM storage_migrations WHERE version=?', (VERSION,)).fetchone()
-                    if row is None or connection.execute('SELECT MAX(version) FROM storage_migrations').fetchone()[0] != version:
-                        raise ValueError('总库缺少迁移完成记录')
+                    digest = self._migration_digest(connection, version)
                     journal_mode = connection.execute('PRAGMA journal_mode').fetchone()[0]
-                    if not self.marker.exists():
-                        logger.info('[存储] 补齐迁移完成标记')
-                        self._write_marker(row[0])
+                if version == 1:
+                    logger.info('[存储] 在线升级总库 v1 → v2')
+                    with sqlite3.connect(uri + '?mode=rw', uri=True, factory=ClosingConnection) as connection:
+                        digest = self._upgrade_v1(connection)
+                # 数据库提交后再写标记；下次启动可修复提交后未写标记的情况。
+                marker = f'{VERSION}\n{digest}\n'
+                if not self.marker.exists() or self.marker.read_text(encoding='utf-8', errors='replace') != marker:
+                    logger.info('[存储] 同步迁移完成标记')
+                    self._write_marker(digest)
                 # 历史库可能仍是回滚日志模式：读事务会被写阻塞，这里一次性切换。
                 if str(journal_mode).lower() != 'wal':
                     self._enable_wal()
@@ -212,6 +218,30 @@ class BusinessDatabase:
                 migrate(self)
             self._ready = True
             logger.info('[存储] 总库已就绪，耗时 %.2f 秒：%s', time.perf_counter() - started, self.path)
+
+    @staticmethod
+    def _migration_digest(connection, version):
+        """验证总库版本与迁移记录一致，并返回原始来源摘要。"""
+        if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='storage_migrations'").fetchone():
+            row = connection.execute('SELECT version, source_digest FROM storage_migrations ORDER BY version DESC LIMIT 1').fetchone()
+            if row is not None and row[0] == version:
+                return row[1]
+        raise ValueError('总库缺少迁移完成记录')
+
+    def _upgrade_v1(self, connection):
+        """在写事务内重新核对版本，增量升级且保留旧快照。"""
+        version = connection.execute('PRAGMA user_version').fetchone()[0]
+        if version not in (1, VERSION):
+            raise ValueError(f'不支持的总库版本：{version}')
+        digest = self._migration_digest(connection, version)
+        if version == 1:
+            columns = {row[1] for row in connection.execute('PRAGMA table_info(resource_snapshots)')}
+            if 'meta_pt' not in columns:
+                connection.execute('ALTER TABLE resource_snapshots ADD COLUMN meta_pt INTEGER')
+            connection.execute('INSERT INTO storage_migrations (version, applied_at, source_digest) VALUES (?, ?, ?)',
+                               (VERSION, datetime.now().isoformat(), digest))
+            connection.execute(f'PRAGMA user_version={VERSION}')
+        return digest
 
     def _enable_wal(self):
         """把已有总库切换为 WAL，失败只记录警告不阻断启动。"""

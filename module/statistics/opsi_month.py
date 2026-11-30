@@ -268,12 +268,41 @@ def get_coins_timeline(
         return list(merged.values())
 
 
+def get_meta_pt_timeline(
+    year: int | None = None, month: int | None = None, instance_name: str | None = None
+) -> list:
+    """返回当月 META 点数的首点、变化点和最后一个有效点。"""
+    from module.statistics.resource_stats import get_resource_timeline_range
+
+    now = datetime.now()
+    year = now.year if year is None else year
+    month = now.month if month is None else month
+    month_start = datetime(year, month, 1)
+    next_month_start = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
+    snapshots = get_resource_timeline_range(
+        instance_name or "default", month_start, next_month_start, columns=("meta_pt",),
+    )
+    timeline = []
+    last = None
+    for snapshot in snapshots:
+        value = snapshot["meta_pt"]
+        if value is None:
+            continue
+        last = {"ts": snapshot["ts"], "meta_pt": int(value), "source": "resource"}
+        if not timeline or value != timeline[-1]["meta_pt"]:
+            timeline.append(last)
+    if timeline and last != timeline[-1]:
+        timeline.append(last)
+    return timeline
+
+
 __all__ = [
     "get_opsi_stats",
     "OpsiMonthStats",
     "compute_monthly_cl1_akashi_ap",
     "get_ap_timeline",
     "get_coins_timeline",
+    "get_meta_pt_timeline",
     "get_asset_timeline",
     "get_resource_timeline",
 ]
@@ -288,7 +317,7 @@ def get_resource_timeline(
     返回按时间排序的数据点列表，每个数据点包含:
     - ts: ISO 格式时间戳
     - oil, coin, gem, pt, cube, core, medal, merit, guild_coin,
-      action_point, yellow_coin, purple_coin: 各资源数值（可能为 None）
+      action_point, yellow_coin, purple_coin, meta_pt: 各资源数值（可能为 None）
 
     Args:
         instance_name: 实例名称

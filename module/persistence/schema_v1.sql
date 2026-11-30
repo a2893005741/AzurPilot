@@ -1,4 +1,4 @@
--- 普通业务总库 v1；公开字段位序由编解码器固定。
+-- 普通业务总库 v2；公开字段位序由编解码器固定。
 CREATE TABLE storage_instances (
     instance TEXT PRIMARY KEY NOT NULL
 ) STRICT;
@@ -24,7 +24,8 @@ CREATE TABLE resource_snapshots (
     guild_coin INTEGER,
     action_point INTEGER,
     yellow_coin INTEGER,
-    purple_coin INTEGER
+    purple_coin INTEGER,
+    meta_pt INTEGER
 ) STRICT;
 
 CREATE TABLE resource_flows (

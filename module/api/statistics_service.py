@@ -55,6 +55,7 @@ RESOURCE_LABELS = {
     'Oil': '石油', 'Coin': '物资', 'Gem': '钻石', 'Cube': '心智魔方', 'Pt': '活动 PT',
     'Core': '核心数据', 'Medal': '荣誉勋章', 'Merit': '功勋', 'GuildCoin': '舰队币',
     'ActionPoint': '行动力', 'YellowCoin': '作战补给凭证', 'PurpleCoin': '特别兑换凭证',
+    'MetaPt': 'META 点数',
 }
 
 
@@ -509,11 +510,11 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             from module.statistics.resource_stats import RESOURCE_COLUMNS, get_resource_timeline
             start, end = _trend_window(selected, now, period, days)
             # 窗口过滤下推到 SQL，只读窗口内的行。
-            # 该分类展示的序列不含大世界货币，跳过密文解密（它们是资源快照里解密开销最大的一批）。
+            # 大世界资源在独立趋势分类展示。
             limit = _row_limit(series_options)
             resource_items = [
                 (name, key) for name, key in RESOURCE_COLUMNS.items()
-                if name not in ('ActionPoint', 'YellowCoin', 'PurpleCoin')
+                if name not in ('ActionPoint', 'YellowCoin', 'PurpleCoin', 'MetaPt')
             ]
             # 只读要构造的曲线列：原始记录按单条曲线取时只读一列。
             wanted = tuple(key for _, key in resource_items
@@ -570,19 +571,22 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
                                       key='meow_runs'))
         # 收获只作卡片渲染：卡片 / 表格两种呈现由前端布局按页切换，后端不另出表。
     elif category == 'action':
-        from module.statistics.opsi_month import get_ap_timeline, get_coins_timeline
-        ap = get_ap_timeline(year, month_number, instance)
-        coins = get_coins_timeline(year, month_number, instance)
-        ap_normalized = []
-        for row in ap:
-            # 兼容已有当前读数与缓存估计记录：保留海里数，排除总行动力及资产曲线。
-            total = row.get('ap_total') if row.get('source') != 'hazard1_estimate' else None
-            ap_normalized.append({**row, 'ap': total, 'asset': row.get('asset') if total is not None else None})
         if include_series:
+            from module.statistics.opsi_month import get_ap_timeline, get_coins_timeline, get_meta_pt_timeline
+            ap = get_ap_timeline(year, month_number, instance)
+            coins = get_coins_timeline(year, month_number, instance)
+            ap_normalized = []
+            for row in ap:
+                # 兼容已有当前读数与缓存估计记录：保留海里数，排除总行动力及资产曲线。
+                total = row.get('ap_total') if row.get('source') != 'hazard1_estimate' else None
+                ap_normalized.append({**row, 'ap': total, 'asset': row.get('asset') if total is not None else None})
             result['series'] = [*series_list(ap_normalized, [('ap', '行动力'), ('asset', '行动力资产')], series_options),
                                 *series_list(ap, [('distance', '海里数')], series_options),
                                 *series_list(coins, [('yellow_coins', '作战补给凭证'), ('purple_coins', '特别兑换凭证')],
                                              series_options)]
+            if series_options is None or series_options.keys is None or 'meta_pt' in series_options.keys:
+                meta_pt = get_meta_pt_timeline(year, month_number, instance)
+                result['series'].extend(series_list(meta_pt, [('meta_pt', 'META 点数')], series_options))
     elif category == 'commission':
         from module.statistics.commission_income_stats import get_commission_income_interval_summary
         start = selected.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

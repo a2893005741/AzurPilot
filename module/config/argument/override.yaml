@@ -706,6 +706,8 @@ Dashboard:
     Color: ^FF8800
   PurpleCoin:
     Color: ^7700BB
+  MetaPt:
+    Color: ^EC4899
   ActionPoint:
     Color: ^0000FF
   Merit:

@@ -35,6 +35,7 @@ RESOURCE_LABELS = {
     "ActionPoint": "行动力",
     "YellowCoin": "作战补给凭证",
     "PurpleCoin": "特别兑换凭证",
+    "MetaPt": "META 点数",
 }
 
 # 只读、隐藏或内部状态存储，均不暴露给配置编辑器。

@@ -28,6 +28,7 @@ class ResourceSnapshotSqlTests(unittest.TestCase):
             row.update({column: 1 for column in RESOURCE_COLUMNS.values()})
             conn.execute(_SNAPSHOT_INSERT_SQL, row)
             self.assertEqual(conn.execute('SELECT oil, purple_coin FROM resource_snapshots').fetchone(), (1, 1))
+            self.assertEqual(conn.execute('SELECT meta_pt FROM resource_snapshots').fetchone(), (1,))
 
 
 if __name__ == '__main__':

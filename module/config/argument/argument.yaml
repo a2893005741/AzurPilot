@@ -29,6 +29,10 @@ PurpleCoin:
   Value: 0
   Color: ^7700BB
   Record: 2020-01-01 00:00:00
+MetaPt:
+  Value: 0
+  Color: ^EC4899
+  Record: 2020-01-01 00:00:00
 ActionPoint:
   Value: 0
   Total: 0

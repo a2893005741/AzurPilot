@@ -63,7 +63,7 @@ CARDS = [
     card('debug', '输出调试信息', '流程', inputs=(('value', 'any'),), outputs=(), exits=('next',), value=''),
 ]
 REGISTRY = {c.type: c for c in CARDS}
-RESOURCES = ['Oil', 'Coin', 'Gem', 'Pt', 'Cube', 'ActionPoint', 'YellowCoin', 'PurpleCoin', 'Core', 'Medal', 'Merit', 'GuildCoin', 'Emotion1', 'Emotion2']
+RESOURCES = ['Oil', 'Coin', 'Gem', 'Pt', 'Cube', 'ActionPoint', 'YellowCoin', 'PurpleCoin', 'MetaPt', 'Core', 'Medal', 'Merit', 'GuildCoin', 'Emotion1', 'Emotion2']
 REFRESHABLE = {'Oil', 'Coin', 'ActionPoint', 'YellowCoin', 'PurpleCoin'}
 OVERRIDES = {'Campaign_Name': 'string', 'Campaign_Event': 'string', 'Campaign_Mode': ['normal', 'hard'],
              'StopCondition_RunCount': 'integer', 'StopCondition_OilLimit': 'integer'}

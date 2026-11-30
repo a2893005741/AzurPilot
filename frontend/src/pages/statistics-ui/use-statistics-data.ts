@@ -64,13 +64,28 @@ export function useStatisticsData({instance, category}: {instance: string; categ
       setStorageError((error as Error).message)
     } finally {setStartingStorage(false)}
   }
-  function download() {
+  async function download() {
     if (!data) return
+    // 页面上的曲线可能已分桶或按图表起止时间裁剪；导出另取逐点全量，与原先导出的内容一致。
+    // 逐条曲线依次取：一次取全部曲线时后端要同时构造全部逐点数据，内存随曲线条数成倍增长。
+    let series = data.series
+    if (data.loadRaw) {
+      const loadRaw = data.loadRaw
+      try {
+        series = []
+        for (const item of data.series) series.push(...await loadRaw([item.key]))
+      } catch (error) {
+        notify((error as Error).message, true)
+        return
+      }
+    }
+    const truncated = series.find(item => item.truncated)?.truncated
+    const notes = [...data.notes, ...(truncated ? [ui('stats.rawTruncated', {count: truncated.toLocaleString()})] : [])]
     downloadCsv(`${instance}-${ui(categories[category])}-${data.month}`, [
       [ui('stats.metric'), ui('stats.value'), ui('stats.unit')], ...data.metrics.map(item => [item.label, item.value, item.unit]),
       ...data.tables.flatMap(table => [[table.title], table.columns, ...table.rows, []]),
-      ...data.series.flatMap(series => [[series.label], [ui('stats.time'), ui('stats.value'), ui('stats.source')], ...series.points.map(point => [point.time, point.value, point.source ?? '']), []]),
-      ...(data.notes.length ? [[ui('stats.notes')], ...data.notes.map(note => [note])] : []),
+      ...series.flatMap(item => [[item.label], [ui('stats.time'), ui('stats.value'), ui('stats.source')], ...item.points.map(point => [point.time, point.value, point.source ?? '']), []]),
+      ...(notes.length ? [[ui('stats.notes')], ...notes.map(note => [note])] : []),
     ])
   }
   const [chainData, setChainData] = useState<Partial<Record<Category, StatisticsReport>>>({})

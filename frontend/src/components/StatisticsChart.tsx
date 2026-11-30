@@ -16,7 +16,6 @@ import { Empty, Panel } from './ui'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 import {buildSeriesView} from './statisticsData'
-import { updateStatisticsPrefs } from '../app/statisticsPrefs'
 import { useApp } from '../app/context'
 import { getSeriesColor } from './statistics-chart/chart-colors'
 import { useChartSelection } from './statistics-chart/use-chart-selection'
@@ -115,11 +114,7 @@ export function StatisticsChart({series, expanded = false, onToggleExpanded, tit
   }
 
   const view = useMemo(() => buildSeriesView(series, {selectedKeys, mode, bucket, from, to}), [series, selectedKeys, mode, bucket, from, to])
-  const {isSingle, effectiveBucket} = view
-  // 时间范围写回偏好：原始记录卡与图表读同一份筛选。
-  useEffect(() => {
-    updateStatisticsPrefs({rangeFrom: from, rangeTo: to})
-  }, [from, to])
+  const {isSingle, effectiveBucket, serverBucket} = view
 
   const isCandlestick = mode === 'candlestick'
   const seriesData = useMemo(() => view.seriesData.map((item, index) => ({...item, color: getSeriesColor(item.series.key, index), index})), [view])
@@ -148,7 +143,7 @@ export function StatisticsChart({series, expanded = false, onToggleExpanded, tit
   if (!single) return null
 
   // 图表设置（类型、坐标轴、采样粒度、时间范围）排在图表下方：先看数据，再决定怎么画。
-  const {controls, rangeError} = buildChartControls({ui, mode, setMode, bucket, setBucket, axisMode, setAxisMode, effectiveBucket, isCandlestick, isSingle, from, setFrom, to, setTo})
+  const {controls, rangeError, bucketNote} = buildChartControls({ui, mode, setMode, bucket, setBucket, axisMode, setAxisMode, effectiveBucket, serverBucket, isCandlestick, isSingle, from, setFrom, to, setTo})
 
   // 组合页里两张图卡标题相同、分不出是哪一张，带短名前缀后可以区分。
   const headingLabel = category === 'resources' ? ui('stats.chartHeading.resources') : category === 'action' ? ui('stats.chartHeading.action') : ui('stats.trendDetails')
@@ -173,6 +168,7 @@ export function StatisticsChart({series, expanded = false, onToggleExpanded, tit
           <div className="statistics-chart-plot">{plotFoldControl}<div ref={setCanvas} className="chart-canvas" role="img" aria-label={ui('stats.chartAria', {label: shownData.map(item => item.series.label).join(', ')})}/></div>
           {controls}
           {rangeError}
+          {bucketNote}
           <p className="panel-note">{ui('stats.chartHint')}</p>
         </>
       ) : (

@@ -315,8 +315,14 @@ def save_month(connection, instance, month, data):
         insert(connection, 'cl1_compat_fields', dict(instance=instance, month=month, name=name, mode=mode, value_set_id=value_id))
 
 
-def read_month(connection, instance, month):
-    """按实例与月份读取保存的统计快照。"""
+def read_month(connection, instance, month, families=None):
+    """按实例与月份读取保存的统计快照。
+
+    Args:
+        families: 只读取这些事件列表（``FAMILIES`` 的键）；``None`` 读取全部。
+            行动力快照等列表整月可达数万行，只取计数的展示路径传空元组即可跳过。
+            部分读取的结果缺少未请求的列表，只能用于展示，不能拿去 ``save_month`` 写回。
+    """
     row = connection.execute('SELECT * FROM cl1_months WHERE instance=? AND month=?', (instance, month)).fetchone()
     if row is None:
         return None
@@ -326,7 +332,7 @@ def read_month(connection, instance, month):
         result['last_ap_notification'] = {name: row[column] for index, (name, column) in enumerate(
             (('ts', 'last_ap_notification_ts'), ('ap', 'last_ap_notification_value'))) if row['last_ap_notification_mask'] & (1 << index)}
     for name, (table, fields) in FAMILIES.items():
-        if name in present:
+        if name in present and (families is None or name in families):
             events = connection.execute(
                 f'SELECT * FROM {table} WHERE instance=? AND month=? ORDER BY ordinal', (instance, month)).fetchall()
             children = load_children_bulk(connection, table, {'instance': instance, 'month': month},

@@ -3,14 +3,21 @@
  */
 
 import { normalizeReport } from './statisticsData'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 import { api } from '../api/client'
 import type { StatisticsReport } from '../api/types'
 import { useApp, useConnection } from '../app/context'
 import { localizeReport } from './statisticsText'
+import { getStatisticsPrefs, getStatisticsPrefsVersion, subscribeStatisticsPrefs } from '../app/statisticsPrefs'
 import type { StatisticsCategory } from '../app/statisticsPrefs'
 import { usePageRead } from '../app/usePageRead'
+
+/**
+ * 图表取数时单条曲线的点数上限：超过时后端按时间分桶，只下发每桶开高低收与条数。
+ * 原始记录表与导出另取逐点数据，不受此限。
+ */
+const CHART_MAX_POINTS = 5000
 
 /** 单个页面的取数参数，与该页在布局文档里保存的一致。 */
 interface CategoryParams {
@@ -34,17 +41,34 @@ export function CategorySection({params, revision, onState}: {
   onState: (page: StatisticsCategory, data?: StatisticsReport, error?: string) => void
 }) {
   const {instance, category, days, month, period, researchSeries, lootTask, includeSeries} = params
-  const researchScope = researchSeries === 'consumable' ? researchSeries : 'series'
+  const researchScope: 'consumable' | 'series' = researchSeries === 'consumable' ? 'consumable' : 'series'
   const connection = useConnection()
   const {language} = useApp()
-  const request = useCallback(async () => normalizeReport(await api.request('statistics.report', {
+  // 图表的起止时间随曲线一起下推：分桶后缩短区间才能拿到更细的粒度。
+  useSyncExternalStore(subscribeStatisticsPrefs, getStatisticsPrefsVersion, getStatisticsPrefsVersion)
+  const {rangeFrom, rangeTo} = getStatisticsPrefs()
+  const rangeFromParam = includeSeries && rangeFrom ? rangeFrom : null
+  const rangeToParam = includeSeries && rangeTo ? rangeTo : null
+  const baseParams = useMemo(() => ({
     instance, category, days, month, period,
     series: researchScope === 'series' ? Number(researchSeries) : 0,
     scope: researchScope,
     task: lootTask || null,
+  }), [instance, category, days, month, period, researchScope, researchSeries, lootTask])
+  const request = useCallback(async () => normalizeReport(await api.request('statistics.report', {
+    ...baseParams,
     include_series: includeSeries,
-  })), [instance, category, days, month, period, researchScope, researchSeries, lootTask, includeSeries])
-  const identity = JSON.stringify([instance, category, days, month, period, researchSeries, lootTask, includeSeries])
+    max_points: includeSeries ? CHART_MAX_POINTS : null,
+    range_from: rangeFromParam,
+    range_to: rangeToParam,
+  })), [baseParams, includeSeries, rangeFromParam, rangeToParam])
+  /* 逐点原始曲线：不分桶、不按图表起止时间裁剪，与旧接口返回的曲线完全相同。 */
+  const loadRaw = useCallback(async (keys?: string[]) => localizeReport(normalizeReport(await api.request('statistics.report', {
+    ...baseParams,
+    include_series: true,
+    keys: keys ?? null,
+  })), language).series, [baseParams, language])
+  const identity = JSON.stringify([instance, category, days, month, period, researchSeries, lootTask, includeSeries, rangeFromParam, rangeToParam])
   const {data, error, reload} = usePageRead(identity, connection === 'ready', request)
   const lastRead = useRef({identity, revision})
   useEffect(() => {
@@ -68,7 +92,8 @@ export function CategorySection({params, revision, onState}: {
   }, [connection, instance, reload])
 
   // 后端标签是中文；在这里统一译成界面语言，下游的卡片、图表、表格和导出都用译文。
-  const shown = useMemo(() => data && localizeReport(data, language), [data, language])
+  // 曲线可能已分桶或按图表起止时间裁剪：原始记录表与导出经 loadRaw 取逐点全量。
+  const shown = useMemo(() => data && {...localizeReport(data, language), loadRaw}, [data, language, loadRaw])
 
   useLayoutEffect(() => onState(category, shown, error), [category, shown, error, onState])
 

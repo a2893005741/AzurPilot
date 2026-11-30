@@ -69,6 +69,8 @@ module/api/
 
 配套生成产物与契约：`dev_tools/export_api_schema.py` 从 `protocol.py` + `router.py` 生成 `frontend/src/api/generated.ts`（参数类型）与 `frontend/src/api/contract.json`（机器可审契约）。
 
+`statistics.report` 的曲线参数均可省略，省略时逐点返回全部曲线，与 MCP 等旧调用方一致。统计页图表传 `max_points`（5000）及图表起止时间 `range_from` / `range_to`：同一批曲线中有一条超过上限时，整批按 5 分钟、1 小时、1 天中最细的足够粒度分桶，曲线带 `bucket`（分钟），每点为桶起点 `t`、末值 `v`、首值 `o`、最高 `h`、最低 `l` 与原始条数 `n`，不再列式压缩。最新值、区间变化、最值与原始条数由桶精确还原；前端只能选不细于 `bucket` 的粒度，缩短起止时间后重新取数可得到更细粒度。原始记录表用 `keys` 只取选中曲线，页面导出逐条曲线依次取回全部曲线；两者都不传 `max_points` 和起止时间，拿到的逐点数据与分桶前完全相同。资源与仓库快照在图表请求中不限行数，时间窗口内的记录全部计入分桶；逐点请求（含 MCP）最多读取最近 200,000 行，超出时曲线带 `truncated`（行数上限）并附备注，原始记录表与导出据此提示。
+
 仓库报告使用 `statistics.report(category='storage', days=7)` 只读查询最近完整快照及时间窗口内成功扫描的历史序列。序列的可选 `icon` 在逐点与共用时间轴两种格式中保留，物品图标由 `/storage-items/` 静态挂载提供。主动扫描沿用 `tasks.run(task='StorageStatistics')` 与实例运行互斥；页面刷新不启动扫描。
 
 统计报表与 `statistics.resourceFlows` 的标签、表头、备注保持中文（前端按中文名查图标、导出与筛选）。两者附带 `glossary`（`{中文名: {语言: 名称}}`，只含本次出现的物品名与任务名，来源为物品名称表、仓库目录与配置页 i18n）；固定文案由前端 `components/statisticsText.ts` 在显示前翻译，新增后端文案时需同步补齐该字典的英、日、繁三列。

@@ -2,9 +2,12 @@
  * @fileoverview 图表选取与筛选状态：选中系列、图表类型、坐标轴、采样粒度与时间范围。
  * 从 StatisticsChart.tsx 原 130-168 行提取，纯搬迁未改动。
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import {
+  getStatisticsPrefs,
+  getStatisticsPrefsVersion,
   readStatisticsPrefs,
+  subscribeStatisticsPrefs,
   updateStatisticsPrefs,
   setSelectedKeysForCategory,
   getSelectedKeysForCategory,
@@ -52,8 +55,11 @@ export function useChartSelection({category, series}: {category: string; series:
     updateStatisticsPrefs({bucket: next})
   }, [])
 
-  const [from, setFrom] = useState(() => readStatisticsPrefs().rangeFrom)
-  const [to, setTo] = useState(() => readStatisticsPrefs().rangeTo)
+  // 起止时间是页面级偏好：曲线按它在后端筛选与分桶，原始记录表也读它；各图表必须看同一份，不能各存一份。
+  useSyncExternalStore(subscribeStatisticsPrefs, getStatisticsPrefsVersion, getStatisticsPrefsVersion)
+  const {rangeFrom: from, rangeTo: to} = getStatisticsPrefs()
+  const setFrom = useCallback((next: string) => updateStatisticsPrefs({rangeFrom: next}), [])
+  const setTo = useCallback((next: string) => updateStatisticsPrefs({rangeTo: next}), [])
 
   return {selectedKeys, setSelectedKeys, mode, setMode, axisMode, setAxisMode, bucket, setBucket, from, setFrom, to, setTo}
 }

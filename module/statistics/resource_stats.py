@@ -156,14 +156,18 @@ def get_resource_timeline(
         _ensure_table()
         with _database().transaction(write=False) as conn:
             conn.row_factory = sqlite3.Row
+            # 只拼接实际给出的边界：「? IS NULL OR ts >= ?」会让 SQLite 只按实例走索引，
+            # 每次都扫完该实例的全部快照再排序。
+            where, params = 'instance = ?', [instance]
+            if since is not None:
+                where += ' AND ts >= ?'
+                params.append(since)
+            if until is not None:
+                where += ' AND ts <= ?'
+                params.append(until)
             rows = conn.execute(
-                '''
-                SELECT * FROM resource_snapshots
-                WHERE instance = ? AND (? IS NULL OR ts >= ?) AND (? IS NULL OR ts <= ?)
-                ORDER BY id DESC
-                LIMIT ?
-                ''',
-                (instance, since, since, until, until, limit),
+                f'SELECT * FROM resource_snapshots WHERE {where} ORDER BY id DESC LIMIT ?',
+                (*params, limit),
             ).fetchall()
             if include_opsi:
                 result = [_overlay_opsi_snapshot(dict(row)) for row in rows]
@@ -182,16 +186,25 @@ def get_resource_timeline_range(
     instance: str,
     start: datetime,
     end: datetime,
+    columns: tuple = None,
 ) -> List[Dict[str, Any]]:
-    """获取实例在半开时间区间 ``[start, end)`` 内的完整资源快照。"""
+    """获取实例在半开时间区间 ``[start, end)`` 内的资源快照。
+
+    Args:
+        columns: 只读取这些资源列（外加 id、ts）；None 读取全部列。
+            快照一个月可达十几万行，只用两列的调用方不必整行转换。
+    """
     _validate_interval(start, end)
+    if columns is not None and not set(columns) <= set(RESOURCE_COLUMNS.values()):
+        raise ValueError(f'未知的资源列：{sorted(set(columns) - set(RESOURCE_COLUMNS.values()))}')
+    selected = '*' if columns is None else ', '.join(('id', 'ts', *columns))
     try:
         _ensure_table()
         with _database().transaction(write=False) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
-                '''
-                SELECT * FROM resource_snapshots
+                f'''
+                SELECT {selected} FROM resource_snapshots
                 WHERE instance = ? AND ts >= ? AND ts < ?
                 ORDER BY ts ASC, id ASC
                 ''',

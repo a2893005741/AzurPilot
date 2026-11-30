@@ -37,8 +37,8 @@ class OpsiMonthStats:
             month = now.month
         key = f"{year:04d}-{month:02d}"
 
-        # 从数据库读取数据
-        data = cl1_db.get_stats(self._instance_name, key)
+        # 只用计数与研究装置计数，跳过整月事件列表
+        data = cl1_db.get_stats(self._instance_name, key, families=())
 
         total = int(data.get("battle_count", 0))
         akashi = int(data.get("akashi_encounters", 0))
@@ -144,7 +144,7 @@ def compute_monthly_cl1_akashi_ap(
     key_prefix = f"{year:04d}-{month:02d}"
 
     instance_name = instance_name or "default"
-    data = cl1_db.get_stats(instance_name, key_prefix)
+    data = cl1_db.get_stats(instance_name, key_prefix, families=())
 
     return int(data.get("akashi_ap", 0))
 
@@ -176,7 +176,7 @@ def get_ap_timeline(
     key_prefix = f"{year:04d}-{month:02d}"
 
     instance_name = instance_name or "default"
-    data = cl1_db.get_stats(instance_name, key_prefix)
+    data = cl1_db.get_stats(instance_name, key_prefix, families=("ap_snapshots",))
 
     snapshots = data.get("ap_snapshots", [])
     if not snapshots:
@@ -229,6 +229,7 @@ def get_coins_timeline(
         instance_name,
         month_start,
         next_month_start,
+        columns=("yellow_coin", "purple_coin"),
     )
     resource_timeline = []
     for snapshot in resource_snapshots:
@@ -246,7 +247,7 @@ def get_coins_timeline(
             }
         )
     key_prefix = f"{year:04d}-{month:02d}"
-    data = cl1_db.get_stats(instance_name, key_prefix)
+    data = cl1_db.get_stats(instance_name, key_prefix, families=("coins_snapshots",))
     snapshots = data.get("coins_snapshots", [])
     try:
         cl1_timeline = sorted(snapshots, key=lambda e: e.get("ts", ""))
@@ -313,7 +314,7 @@ def get_asset_timeline(
         month = now.month
     key_prefix = f"{year:04d}-{month:02d}"
 
-    data = cl1_db.get_stats(instance_name or "default", key_prefix)
+    data = cl1_db.get_stats(instance_name or "default", key_prefix, families=("ap_snapshots",))
     snapshots = data.get("ap_snapshots", [])
     return sorted([s for s in snapshots if s.get("ts") and s.get("ap_total") is not None
                    and s.get("source") != "hazard1_estimate"], key=lambda e: e.get("ts", ""))

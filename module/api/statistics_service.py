@@ -2,6 +2,9 @@
 import math
 import threading
 from datetime import datetime, timedelta
+from typing import NamedTuple
+
+import numpy as np
 
 from module.api.protocol import ApiError
 from module.persistence.database import configured_database, get_database
@@ -90,7 +93,7 @@ def compact_axis(series_list: list) -> dict:
     """时间轴完全一致时改列式下发：共用一份时间轴，数值按序列成数组。
 
     九条资源序列取自同一批快照，时刻逐点相同；逐点各带一份时间戳会造成九倍重复。
-    轴不一致（其它分类可能不同源）或没有点时按逐点形式返回，避免前端对不齐。
+    轴不一致（其它分类可能不同源）、没有点或已分桶（列式放不下开高低与条数）时按逐点形式返回。
 
     Args:
         series_list: 报表里的序列列表。
@@ -98,7 +101,7 @@ def compact_axis(series_list: list) -> dict:
     Returns:
         dict: 含 axis 与列式 series，或原样的 series。
     """
-    if not series_list or not series_list[0]['points']:
+    if not series_list or not series_list[0]['points'] or any(item.get('bucket') for item in series_list):
         return {'series': series_list}
     times = [point['t'] for point in series_list[0]['points']]
     if any([point['t'] for point in item['points']] != times for item in series_list):
@@ -109,6 +112,8 @@ def compact_axis(series_list: list) -> dict:
                   'values': [point['v'] for point in item['points']]}
         if item.get('icon'):
             column['icon'] = item['icon']
+        if item.get('truncated'):
+            column['truncated'] = item['truncated']
         sources = [point.get('s', '') for point in item['points']]
         if any(sources):
             column['sources'] = sources
@@ -116,7 +121,7 @@ def compact_axis(series_list: list) -> dict:
     return {'axis': times, 'series': columns}
 
 
-def series(rows: list[dict], key: str, label: str) -> dict:
+def series(rows: list[dict], key: str, label: str, options: 'SeriesOptions' = None) -> dict | None:
     """提取时间线序列数据，保留真实采集时间与来源，跳过无效值。
 
     绝不把缺失值补充为零。
@@ -125,25 +130,201 @@ def series(rows: list[dict], key: str, label: str) -> dict:
         rows: 包含时间戳与属性值的数据字典列表。
         key: 数据字段键名。
         label: 展现标签名称。
+        options: 序列的筛选与分桶选项，见 ``SeriesOptions``。
 
     Returns:
-        dict: 包含字段键、标签及按时间排序的数据点列表字典。
+        dict: 包含字段键、标签及按时间排序的数据点列表字典；被 ``options.keys`` 排除时为 None。
     """
-    points = []
+    result = series_list(rows, [(key, label)], options)
+    return result[0] if result else None
+
+
+# 自动分桶可选的粒度（分钟），与前端「采样粒度」一致；按从细到粗尝试。
+BUCKET_MINUTES = (5, 60, 1440)
+
+
+class SeriesOptions(NamedTuple):
+    """报表序列的筛选与分桶选项；全部缺省时逐点返回全部序列，与旧接口一致。
+
+    Attributes:
+        max_points: 同一批序列中有一条超过该点数时，整批按最细的足够粒度分桶。
+        keys: 只构造这些序列；None 表示全部。
+        since: 只保留不早于该墙上时钟微秒的点。
+        until: 只保留不晚于该墙上时钟微秒的点。
+    """
+    max_points: int | None = None
+    keys: frozenset | None = None
+    since: int | None = None
+    until: int | None = None
+
+
+def series_options(max_points: int = None, keys: list = None, range_from: str = None,
+                   range_to: str = None) -> SeriesOptions:
+    """由接口参数构造序列选项；起止时间为图表的本地墙上时钟分钟，两端都含（终点含到该分钟 59.999 秒）。
+
+    起点晚于终点时与前端筛选一样得到空曲线，由前端提示，不报错。
+
+    Raises:
+        ApiError: 起止时间无法解析 (INVALID_PARAMS)。
+    """
+    try:
+        since = wallclock_micros(datetime.fromisoformat(range_from)) if range_from else None
+        until = wallclock_micros(datetime.fromisoformat(range_to)) + 59999000 if range_to else None
+    except ValueError as exc:
+        raise ApiError('INVALID_PARAMS', '时间范围格式应为 YYYY-MM-DDTHH:MM') from exc
+    return SeriesOptions(max_points=max_points, keys=frozenset(keys) if keys is not None else None,
+                         since=since, until=until)
+
+
+def _as_float(value) -> float:
+    """逐个转换数值；缺失或无法转换的记为 NaN，与逐点路径一样被跳过。"""
+    if value is None:
+        return math.nan
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return math.nan
+
+
+def _column_values(timed: list[tuple], key: str) -> np.ndarray:
+    """取一列数值为浮点数组，缺失记为 NaN；整列能直接转换时走向量化，否则逐个转换。"""
+    raw = [row.get(key) for _, row in timed]
+    try:
+        return np.array(raw, dtype=float)
+    except (TypeError, ValueError):
+        return np.array([_as_float(value) for value in raw], dtype=float)
+
+
+def _bucket_starts(micros: np.ndarray, minutes: int) -> np.ndarray:
+    """桶起点按墙上时钟截断，与前端按本地时间截断一致（墙上时钟按协调世界时编码）。"""
+    width = minutes * 60 * 1000000
+    return micros - micros % width
+
+
+def _bucket_count(micros: np.ndarray, minutes: int) -> int:
+    """已排序点位按该粒度分桶后的桶数。"""
+    if not len(micros):
+        return 0
+    starts = _bucket_starts(micros, minutes)
+    return int(np.count_nonzero(starts[1:] != starts[:-1])) + 1
+
+
+def bucket_points(micros: np.ndarray, values: np.ndarray, minutes: int) -> list[dict]:
+    """把按时间排好序的点位聚成开高低收桶。
+
+    每桶保留首值、最高、最低、末值与条数：最新值、区间变化、最值与原始条数都能从桶里精确还原。
+
+    Args:
+        micros: 已按时间升序排列的墙上时钟微秒。
+        values: 与 micros 等长的有限数值。
+        minutes: 桶宽（分钟）。
+
+    Returns:
+        list[dict]: ``{'t': 桶起点, 'v': 末值, 'o': 首值, 'h': 最高, 'l': 最低, 'n': 条数}``。
+    """
+    if not len(values):
+        return []
+    starts = _bucket_starts(micros, minutes)
+    edges = np.flatnonzero(starts[1:] != starts[:-1]) + 1
+    heads = np.concatenate(([0], edges))
+    tails = np.concatenate((edges - 1, [len(values) - 1]))
+    counts = np.diff(np.concatenate((heads, [len(values)])))
+    return [{'t': t, 'v': v, 'o': o, 'h': h, 'l': l, 'n': n} for t, v, o, h, l, n in zip(
+        starts[heads].tolist(), values[tails].tolist(), values[heads].tolist(),
+        np.maximum.reduceat(values, heads).tolist(), np.minimum.reduceat(values, heads).tolist(), counts.tolist())]
+
+
+def series_list(rows: list[dict], columns: list[tuple], options: SeriesOptions = None) -> list[dict]:
+    """同一批行提取多条序列：时间戳只解析、排序一次，结果与逐条调用 series() 相同。
+
+    资源快照一个月可达十几万行、九条序列，逐条解析时间戳是报表的主要开销。
+    给出 ``options.max_points`` 且有序列超出时，这一批序列统一按最细的足够粒度分桶，
+    序列带 ``bucket``（分钟），点位改为开高低收与条数；逐点原始数据由不带 max_points 的请求取回。
+    分桶用数组运算完成，跳过缺失与非有限值的规则与逐点路径相同。
+
+    Args:
+        rows: 包含时间戳与属性值的数据字典列表。
+        columns: ``[(字段键, 标签), ...]``。
+        options: 序列的筛选与分桶选项。
+
+    Returns:
+        list[dict]: 与 columns 同序的序列字典列表（被 ``options.keys`` 排除的不返回）。
+    """
+    options = options or SeriesOptions()
+    columns = [(key, label) for key, label in columns if options.keys is None or key in options.keys]
+    if not columns:
+        return []
+    timed = []
     for row in rows:
-        value = row.get(key)
         try:
             timestamp = datetime.fromisoformat(str(row['ts']))
-            if value is None or not math.isfinite(float(value)):
-                continue
         except (KeyError, ValueError, TypeError):
             continue
-        point = {'t': wallclock_micros(timestamp), 'v': float(value)}
-        if row.get('source'):
-            point['s'] = row['source']
-        points.append(point)
-    points.sort(key=lambda item: item['t'])
-    return {'key': key, 'label': label, 'points': points}
+        micros = wallclock_micros(timestamp)
+        if (options.since is not None and micros < options.since) or (options.until is not None and micros > options.until):
+            continue
+        timed.append((micros, row))
+    # 稳定排序：先排再筛与逐条「先筛再排」的点序一致。
+    timed.sort(key=lambda item: item[0])
+
+    # 行数不超过上限时任何一条曲线都不可能超出，直接走逐点路径。
+    if options.max_points is not None and len(timed) > options.max_points:
+        micros = np.fromiter((item[0] for item in timed), dtype=np.int64, count=len(timed))
+        arrays = []
+        for key, label in columns:
+            values = _column_values(timed, key)
+            finite = np.isfinite(values)
+            arrays.append((key, label, micros[finite], values[finite]))
+        if max(len(values) for *_, values in arrays) > options.max_points:
+            minutes = next((size for size in BUCKET_MINUTES
+                            if max(_bucket_count(times, size) for _, _, times, _ in arrays) <= options.max_points),
+                           BUCKET_MINUTES[-1])
+            return [{'key': key, 'label': label, 'bucket': minutes, 'points': bucket_points(times, values, minutes)}
+                    for key, label, times, values in arrays]
+
+    result = []
+    for key, label in columns:
+        points = []
+        for micros, row in timed:
+            value = row.get(key)
+            try:
+                if value is None or not math.isfinite(float(value)):
+                    continue
+            except (ValueError, TypeError):
+                continue
+            point = {'t': micros, 'v': float(value)}
+            if row.get('source'):
+                point['s'] = row['source']
+            points.append(point)
+        result.append({'key': key, 'label': label, 'points': points})
+    return result
+
+
+# 不分桶（原始记录表、导出、MCP）时单次最多读取的快照行数，约合一个多月的资源快照。
+# 更长的区间只保留最近的部分，曲线带 truncated 供原始记录表提示；图表请求按 max_points 分桶，输出点数有界，不限行数。
+RAW_ROW_LIMIT = 200000
+
+
+def _row_limit(series_options: SeriesOptions = None) -> int | None:
+    """本次请求的快照行数上限；分桶的图表请求不设上限。"""
+    return None if series_options is not None and series_options.max_points is not None else RAW_ROW_LIMIT
+
+
+def _cap_rows(rows: list, limit: int | None, result: dict) -> tuple:
+    """超出上限时只保留最近的 limit 行，并在报表备注中说明。"""
+    if limit is None or len(rows) <= limit:
+        return rows, False
+    result['notes'].append(f'记录超过 {limit:,} 条，原始记录只列出最近 {limit:,} 条；'
+                           '图表包含全部记录，缩短时间范围可查看更早的原始记录。')
+    return rows[-limit:], True
+
+
+def _mark_truncated(series_items: list, truncated: bool) -> list:
+    """被截取的逐点曲线标出行数上限，原始记录表与导出据此提示，不让截取悄无声息。"""
+    if truncated:
+        for item in series_items:
+            item['truncated'] = RAW_ROW_LIMIT
+    return series_items
 
 
 def _research_record_rows(instance: str, start: datetime, end: datetime, scope: str) -> list[list]:
@@ -211,16 +392,16 @@ def _trend_window(selected: datetime, now: datetime, period: str, days: int) -> 
 @configured_database
 def report(configs, instance: str, category: str, month: str, days: int, period: str,
            research_series: int = 0, research_scope: str = 'series', loot_task: str = None,
-           include_series: bool = True) -> dict:
+           include_series: bool = True, series_options: SeriesOptions = None) -> dict:
     """生成并获取指定维度的统计报表。"""
     configs.path(instance)
     return _report(configs, instance, category, month, days, period,
-                   research_series, research_scope, loot_task, include_series)
+                   research_series, research_scope, loot_task, include_series, series_options)
 
 
 def _report(configs, instance: str, category: str, month: str, days: int, period: str,
             research_series: int = 0, research_scope: str = 'series', loot_task: str = None,
-            include_series: bool = True) -> dict:
+            include_series: bool = True, series_options: SeriesOptions = None) -> dict:
     """生成并获取指定维度的统计报表。
 
     支持资源变动趋势、大世界运营、委托收益、舰船经验以及科研和大世界掉落明细。
@@ -235,6 +416,8 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
         research_series: 科研期数过滤编号。
         research_scope: 科研口径范围（series, consumable 等）。
         loot_task: 掉落所属任务过滤名称。
+        include_series: 是否构造时间序列。
+        series_options: 序列的筛选与分桶选项；缺省逐点返回全部序列。
 
     Returns:
         dict: 统计报表数据字典，包含 metrics 指标、series 时间序列、tables 表格及 notes 备注。
@@ -286,13 +469,13 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
         result['tables'][0]['note'] = ' '.join(result['notes'])
         if include_series:
             start, end = _trend_window(selected, now, period, days)
+            limit = _row_limit(series_options)
             rows = (get_storage_timeline(instance, since=start.isoformat(sep=' '), until=end.isoformat(sep=' '),
-                                         through_id=snapshot['id'], database=database) if snapshot else [])
-            if len(rows) > 50000:
-                rows = rows[-50000:]
-                result['notes'].append('记录超过 50,000 条，当前展示最近 50,000 条，请缩短时间范围查看细节。')
-            result['series'] = [dict(series(rows, item['id'], item['name']), icon=icons[item['id']])
-                                for item in catalog.items]
+                                         through_id=snapshot['id'], database=database,
+                                         limit=-1 if limit is None else limit + 1) if snapshot else [])
+            rows, truncated = _cap_rows(rows, limit, result)
+            result['series'] = _mark_truncated([dict(entry, icon=icons[entry['key']]) for entry in series_list(
+                rows, [(item['id'], item['name']) for item in catalog.items], series_options)], truncated)
             result['notes'].append('趋势与原始记录只包含成功扫描中已确认的数量；未发现的物品不补为零。')
         return result
 
@@ -302,16 +485,16 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             start, end = _trend_window(selected, now, period, days)
             # 窗口过滤下推到 SQL，只读窗口内的行。
             # 该分类展示的序列不含大世界货币，跳过密文解密（它们是资源快照里解密开销最大的一批）。
-            rows = get_resource_timeline(instance, limit=50001, since=start.isoformat(sep='T'),
+            limit = _row_limit(series_options)
+            rows = get_resource_timeline(instance, limit=-1 if limit is None else limit + 1, since=start.isoformat(sep='T'),
                                          until=end.isoformat(sep='T'), include_opsi=False)
-            if len(rows) > 50000:
-                result['notes'].append('记录超过 50,000 条，当前展示最近 50,000 条，请缩短时间范围查看细节。')
-                rows = rows[-50000:]
+            rows, truncated = _cap_rows(rows, limit, result)
             resource_items = [
                 (name, key) for name, key in RESOURCE_COLUMNS.items()
                 if name not in ('ActionPoint', 'YellowCoin', 'PurpleCoin')
             ]
-            result['series'] = [series(rows, key, RESOURCE_LABELS[name]) for name, key in resource_items]
+            result['series'] = _mark_truncated(series_list(
+                rows, [(key, RESOURCE_LABELS[name]) for name, key in resource_items], series_options), truncated)
         return result
 
     from module.statistics.cl1_database import db
@@ -368,9 +551,10 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             total = row.get('ap_total') if row.get('source') != 'hazard1_estimate' else None
             ap_normalized.append({**row, 'ap': total, 'asset': row.get('asset') if total is not None else None})
         if include_series:
-            result['series'] = [series(ap_normalized, 'ap', '行动力'), series(ap_normalized, 'asset', '行动力资产'),
-                                series(ap, 'distance', '海里数'), series(coins, 'yellow_coins', '作战补给凭证'),
-                                series(coins, 'purple_coins', '特别兑换凭证')]
+            result['series'] = [*series_list(ap_normalized, [('ap', '行动力'), ('asset', '行动力资产')], series_options),
+                                *series_list(ap, [('distance', '海里数')], series_options),
+                                *series_list(coins, [('yellow_coins', '作战补给凭证'), ('purple_coins', '特别兑换凭证')],
+                                             series_options)]
     elif category == 'commission':
         from module.statistics.commission_income_stats import get_commission_income_interval_summary
         start = selected.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -401,7 +585,8 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             [[item['ts'], item.get('commission_count', 1), *[item['items'].get(k) for k in ('Gem', 'Cube', 'Chip', 'Oil', 'Coin')]] for item in normalized],
             default_sort={'index': 0, 'descending': True}, key='commission_records'))
         if include_series:
-            result['series'] = [series([{'ts': item['ts'], **item['items']} for item in normalized], k, labels[k]) for k in ('Gem', 'Cube', 'Chip', 'Oil', 'Coin')]
+            result['series'] = series_list([{'ts': item['ts'], **item['items']} for item in normalized],
+                                           [(k, labels[k]) for k in ('Gem', 'Cube', 'Chip', 'Oil', 'Coin')], series_options)
     elif category == 'ships':
         from module.statistics.ship_exp_stats import ShipExpStats
         from module.statistics.opsi_month import get_opsi_stats
@@ -425,7 +610,8 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             key='ship_progress'))
         daily = [{'ts': key, **value} for key, value in sorted(data.get('daily_stats', {}).items())]
         if include_series:
-            result['series'] = [series(daily, 'total_exp_gained', '每日经验'), series(daily, 'battle_count', '每日战斗'), series(daily, 'total_run_time', '每日运行秒数')]
+            result['series'] = series_list(daily, [('total_exp_gained', '每日经验'), ('battle_count', '每日战斗'), ('total_run_time', '每日运行秒数')],
+                                           series_options)
     elif category == 'research':
         from module.statistics.research_stats import (
             CONSUMABLE_ITEMS, collect, item_info, RARITY_LABELS, SCOPE_SERIES)
@@ -541,7 +727,7 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
         ))
     elif category == 'loot':
         from module.statistics.azurstats import AzurStats
-        from module.statistics.opsi_drop_stats import collect as collect_opsi_drop
+        from module.statistics.opsi_drop_stats import collect as collect_opsi_drop, total as opsi_drop_total
         from module.statistics.research_stats import RARITY_LABELS
         # 版式与科研掉落一致：上面收益卡片、中间收获明细、下面掉落记录。
         # 「汇总周期」框时间：month 看选定月份，day/week 看今天/本周。
@@ -553,7 +739,8 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
                 start -= timedelta(days=start.weekday())
             end = now
         task = loot_task or None
-        summary = collect_opsi_drop(instance, start, end, task=task)
+        # 页面只展示最近 200 条，没必要把整段时间的记录都格式化。
+        summary = collect_opsi_drop(instance, start, end, task=task, record_limit=200)
         detail_columns = ['图标', '物品', '稀有度', '总收益', '掉落记录数', '平均每次掉落']
         record_columns = ['时间', '任务', '海域', '掉落物']
         title = '大世界掉落明细'
@@ -573,13 +760,17 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
                 # 0 传 null：前端与委托收益一样显示「—」，区分「没有」和「真是 0」
                 metric(f'item:{item["name"]}', item['zh'], item['amount'] or None,
                        icon=f'opsi:{item["name"]}')
+            # 三档总计只要数量合计，在库内求和；与上面汇总区间相同的窗口直接复用。
+            totals = {(start, end): summary['total']}
             for key, label, begin, finish in (
                 ('today_total', '今日总计', now.replace(hour=0, minute=0, second=0, microsecond=0), now + timedelta(seconds=1)),
                 ('month_total', '本月总计', now.replace(day=1, hour=0, minute=0, second=0, microsecond=0), None),
                 ('selected_month_total', '选定月份总计', selected.replace(day=1, hour=0, minute=0, second=0, microsecond=0), None),
             ):
                 finish = _month_end(begin) if finish is None else finish
-                metric(key, label, collect_opsi_drop(instance, begin, finish, task=task)['total'] or None)
+                if (begin, finish) not in totals:
+                    totals[(begin, finish)] = opsi_drop_total(instance, begin, finish, task=task)
+                metric(key, label, totals[(begin, finish)] or None)
             rows = [
                 [f'opsi:{item["name"]}', item['zh'], RARITY_LABELS.get(item.get('rarity'), '—'),
                  item['amount'] or None, item['count'] or None, item['avg'] or None]
@@ -590,9 +781,9 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
                 default_sort={'index': 3, 'descending': True}, key='loot_rewards',
             ))
             result['tables'].append(table(
-                '掉落记录', record_columns, summary['records'][:200],
+                '掉落记录', record_columns, summary['records'],
                 note='按时间倒序；只列含上述统计物品的掉落记录，其余掉落不入这张表。'
-                     + ('记录超过 200 条，只显示最近 200 条。' if len(summary['records']) > 200 else ''),
+                     + ('记录超过 200 条，只显示最近 200 条。' if summary['record_count'] > 200 else ''),
                 default_sort={'index': 0, 'descending': True}, key='loot_records',
             ))
 

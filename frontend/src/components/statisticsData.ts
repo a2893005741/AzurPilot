@@ -5,18 +5,22 @@
 import type { StatSeries,  Scalar, StatPoint, StatisticsReport, StatisticsReportWire } from '../api/types'
 import type { ChartMode } from '../app/statisticsPrefs'
 
-/** 把点位按 minutes 分钟聚成开高低收桶：时间截断到桶起点；1440 表示按天（零点对齐），0 表示不聚合、逐点透传。 */
+/**
+ * 把点位按 minutes 分钟聚成开高低收桶：时间截断到桶起点；1440 表示按天（零点对齐），0 表示不聚合、逐点透传。
+ * 后端已分桶的点自带首值、最值与条数，再聚成更粗的桶时照样合并，结果与从原始点直接聚合一致。
+ */
 export function aggregatePoints(points: StatPoint[], minutes: number) {
-  const buckets = new Map<string, {time: string; open: number; close: number; low: number; high: number}>()
+  const buckets = new Map<string, {time: string; open: number; close: number; low: number; high: number; count: number}>()
   for (const [index, point] of points.entries()) {
     const date = new Date(point.time.replace(' ', 'T'))
     if (!Number.isFinite(date.getTime()) || !Number.isFinite(point.value)) continue
     if (minutes === 1440) date.setHours(0, 0, 0, 0)
     else if (minutes) date.setMinutes(Math.floor(date.getMinutes() / minutes) * minutes, 0, 0)
     const key = minutes ? String(date.getTime()) : String(index)
+    const open = point.open ?? point.value, high = point.high ?? point.value, low = point.low ?? point.value, count = point.count ?? 1
     const previous = buckets.get(key)
-    if (previous) { previous.close = point.value; previous.low = Math.min(previous.low, point.value); previous.high = Math.max(previous.high, point.value) }
-    else buckets.set(key, {time: minutes ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:00` : point.time, open: point.value, close: point.value, low: point.value, high: point.value})
+    if (previous) { previous.close = point.value; previous.low = Math.min(previous.low, low); previous.high = Math.max(previous.high, high); previous.count += count }
+    else buckets.set(key, {time: minutes ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:00` : point.time, open, close: point.value, low, high, count})
   }
   return [...buckets.values()]
 }
@@ -77,14 +81,18 @@ interface StatisticsView {
     change: number
     minimum: number
     maximum: number
+    /** 原始记录条数：后端分桶时为各桶条数之和。 */
+    count: number
   }[]
   isSingle: boolean
   effectiveBucket: number
+  /** 选中曲线中后端分桶的最粗粒度（分钟），0 表示都是逐点。 */
+  serverBucket: number
   mergedRows: Scalar[][]
 }
 
-/* 选中系列按保存顺序排列；没有可用记录时取第一条有数据的系列。 */
-function resolveSelectedKeys(series: StatSeries[], saved: string[]): string[] {
+/** 选中系列按保存顺序排列；没有可用记录时取第一条有数据的系列。图表与原始记录表按同一规则取选中曲线。 */
+export function resolveSelectedKeys(series: StatSeries[], saved: string[]): string[] {
   const valid = saved.filter(key => series.some(item => item.key === key))
   if (valid.length) return valid
   const active = series.find(item => item.points.length)?.key ?? series[0]?.key
@@ -100,23 +108,36 @@ export function buildSeriesView(series: StatSeries[], options: {selectedKeys: st
     return item ? [item] : []
   })
   const isSingle = selectedSeries.length === 1
-  const effectiveBucket = mode === 'candlestick' && bucket === 0 ? 60 : bucket
+  const requestedBucket = mode === 'candlestick' && bucket === 0 ? 60 : bucket
+  // 后端已分桶时不能比它更细；选更粗的粒度仍在前端合并。
+  const serverBucket = Math.max(0, ...selectedSeries.map(s => s.bucket ?? 0))
+  const effectiveBucket = serverBucket > requestedBucket ? serverBucket : requestedBucket
   const seriesData = selectedSeries.map(s => {
-    const points = s.points.filter(point => (!from || point.time.replace(' ', 'T') >= from) && (!to || point.time.replace(' ', 'T') <= `${to}:59.999`))
+    // 分桶曲线的起止时间已由后端按原始点筛过；桶起点可能早于起点，不能再按桶起点筛一次。
+    const points = s.bucket ? s.points : s.points.filter(point => (!from || point.time.replace(' ', 'T') >= from) && (!to || point.time.replace(' ', 'T') <= `${to}:59.999`))
     const values = points.map(p => p.value)
+    // 最值、首值与条数从开高低收还原；逐点时 open/high/low 缺省即该点数值。
+    let minimum = Infinity, maximum = -Infinity, count = 0
+    for (const point of points) {
+      minimum = Math.min(minimum, point.low ?? point.value)
+      maximum = Math.max(maximum, point.high ?? point.value)
+      count += point.count ?? 1
+    }
+    const first = points[0], latest = values.at(-1)
     return {
       series: s, points, buckets: aggregatePoints(points, effectiveBucket), values,
-      latest: values.at(-1),
-      change: values.length >= 2 ? (values.at(-1) ?? 0) - (values[0] ?? 0) : 0,
-      minimum: values.length ? Math.min(...values) : 0,
-      maximum: values.length ? Math.max(...values) : 0,
+      latest,
+      change: count >= 2 && first ? (latest ?? 0) - (first.open ?? first.value) : 0,
+      minimum: points.length ? minimum : 0,
+      maximum: points.length ? maximum : 0,
+      count,
     }
   })
   const single = seriesData[0]
   const mergedRows = isSingle && single
     ? single.points.map(point => [point.time, point.value, point.source || '—'] as Scalar[])
     : mergeMultiSeriesRows(selectedSeries, from, to)
-  return {selectedSeries, seriesData, isSingle, effectiveBucket, mergedRows}
+  return {selectedSeries, seriesData, isSingle, effectiveBucket, serverBucket, mergedRows}
 }
 
 /**
@@ -165,18 +186,23 @@ const wallClock = (micros: number) => {
   return fraction ? `${base}.${pad(fraction, 6)}` : base
 }
 
-/** 把传输用的紧凑点还原成内部点位。 */
+/** 把传输用的紧凑点还原成内部点位；分桶曲线保留粒度及每桶的首值、最值与条数。 */
 export function normalizeReport(report: StatisticsReportWire): StatisticsReport {
   const {axis, series, ...rest} = report
   const axisValues = axis ?? []
   return {
     ...rest,
     series: series.map(item => 'values' in item
-      ? {key: item.key, label: item.label, icon: item.icon, points: item.values.map((value, index) => ({
+      ? {key: item.key, label: item.label, icon: item.icon, ...(item.truncated ? {truncated: item.truncated} : {}), points: item.values.map((value, index) => ({
         time: wallClock(axisValues[index] ?? 0), value, source: item.sources?.[index] ?? '',
       }))}
-      : {key: item.key, label: item.label, icon: item.icon, points: item.points.map(point => ({
-        time: wallClock(point.t), value: point.v, source: point.s ?? '',
-      }))}),
+      : {key: item.key, label: item.label, icon: item.icon, ...(item.bucket ? {bucket: item.bucket} : {}), ...(item.truncated ? {truncated: item.truncated} : {}), points: item.points.map(point => (point.n === undefined
+        ? {time: wallClock(point.t), value: point.v, source: point.s ?? ''}
+        : {time: wallClock(point.t), value: point.v, source: '', open: point.o, high: point.h, low: point.l, count: point.n}))}),
   }
+}
+
+/** 报表中是否有曲线经后端分桶；分桶时原始记录与导出须另取逐点数据。 */
+export function hasBucketedSeries(report: StatisticsReport | undefined) {
+  return Boolean(report?.series.some(item => item.bucket))
 }

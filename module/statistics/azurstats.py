@@ -349,28 +349,8 @@ class AzurStats:
         Returns:
             list[dict]: opsi_items 明细行，按记录时间升序。
         """
-        if device_id is None:
-            device_id = get_device_id()
-        AzurStats._ensure_local_db()
-        pattern = OPSI_DROP_GENRE_PREFIX.replace('_', r'\_') + '%'
-        query = "SELECT * FROM opsi_items WHERE device_id = ? AND genre LIKE ? ESCAPE '\\'"
-        params = [device_id, pattern]
-        for excluded in sorted(OPSI_DROP_GENRE_EXCLUDE):
-            query += ' AND genre <> ?'
-            params.append(excluded)
-        if instance is not None:
-            query += ' AND instance = ?'
-            params.append(instance)
-        if task:
-            query += ' AND genre = ?'
-            params.append(str(task))
-        if start is not None:
-            query += ' AND created_at >= ?'
-            params.append(int(start))
-        if end is not None:
-            query += ' AND created_at < ?'
-            params.append(int(end))
-        query += ' ORDER BY created_at ASC, id ASC'
+        where, params = AzurStats._opsi_drop_filter(instance, start, end, task, device_id)
+        query = f'SELECT * FROM opsi_items WHERE {where} ORDER BY created_at ASC, id ASC'
         try:
             with AzurStats._database().transaction(write=False) as conn:
                 conn.row_factory = sqlite3.Row
@@ -378,6 +358,53 @@ class AzurStats:
         except sqlite3.Error:
             logger.warning('[统计-大世界] 读取掉落明细失败', exc_info=True)
             return []
+
+    @staticmethod
+    def sum_opsi_drop_amounts(instance=None, start=None, end=None, task=None, device_id=None):
+        """按物品汇总大世界掉落数量；范围与 load_opsi_drop_rows 相同，只在库内求和、不取明细。
+
+        Returns:
+            dict[str, int]: {模板名: 数量合计}。
+        """
+        where, params = AzurStats._opsi_drop_filter(instance, start, end, task, device_id)
+        query = f'SELECT item, SUM(COALESCE(amount, 0)) FROM opsi_items WHERE {where} GROUP BY item'
+        try:
+            with AzurStats._database().transaction(write=False) as conn:
+                return {str(item or ''): int(amount or 0) for item, amount in conn.execute(query, params)}
+        except sqlite3.Error:
+            logger.warning('[统计-大世界] 汇总掉落数量失败', exc_info=True)
+            return {}
+
+    @staticmethod
+    def _opsi_drop_filter(instance, start, end, task, device_id):
+        """生成大世界掉落明细的查询条件与参数。
+
+        任务前缀写成区间比较而不是 LIKE：LIKE 不区分大小写，用不上
+        (instance, device_id, genre, created_at) 索引，每个时间窗口都要扫完该实例的全部历史明细。
+        区间比较与 is_opsi_drop_genre 的 startswith 判断一致。
+        """
+        if device_id is None:
+            device_id = get_device_id()
+        AzurStats._ensure_local_db()
+        prefix_end = OPSI_DROP_GENRE_PREFIX[:-1] + chr(ord(OPSI_DROP_GENRE_PREFIX[-1]) + 1)
+        where = 'device_id = ? AND genre >= ? AND genre < ?'
+        params = [device_id, OPSI_DROP_GENRE_PREFIX, prefix_end]
+        for excluded in sorted(OPSI_DROP_GENRE_EXCLUDE):
+            where += ' AND genre <> ?'
+            params.append(excluded)
+        if instance is not None:
+            where += ' AND instance = ?'
+            params.append(instance)
+        if task:
+            where += ' AND genre = ?'
+            params.append(str(task))
+        if start is not None:
+            where += ' AND created_at >= ?'
+            params.append(int(start))
+        if end is not None:
+            where += ' AND created_at < ?'
+            params.append(int(end))
+        return where, params
 
     @staticmethod
     def _write_meowofficer_farming(data, instance=None, *, connection=None):

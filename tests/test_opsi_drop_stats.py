@@ -222,8 +222,11 @@ class TestCollect(unittest.TestCase):
         AzurStats._insert_local_opsi_items(rows)
 
     def collect(self, days=7, **kwargs):
-        return opsi_drop_stats.collect(
-            INSTANCE, self.now - timedelta(days=days), self.now + timedelta(seconds=1), **kwargs)
+        window = (INSTANCE, self.now - timedelta(days=days), self.now + timedelta(seconds=1))
+        summary = opsi_drop_stats.collect(*window, **kwargs)
+        # 统计页三档总计走库内求和，口径须与逐条汇总一致。
+        self.assertEqual(opsi_drop_stats.total(*window, task=kwargs.get('task')), summary['total'])
+        return summary
 
     def test_aggregates_only_scope_items(self):
         self.insert('opsi_stronghold',

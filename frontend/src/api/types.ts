@@ -83,16 +83,22 @@ export interface Logs { instance: string; cursor: number; reset: boolean; entrie
 /** 一帧预览截图：image 为 dataURL，未截图时为 null。 */
 export interface Preview { instance: string; image: string | null; capturedAt: string | null }
 interface Statistics { instance: string; resource: string; points: {time: string; value: number}[]; truncated: boolean }
-/** 单个统计点位；source 标记该点的数据来源。 */
-export interface StatPoint {time: string; value: number; source?: string}
-/** 一条统计曲线：key 为筛选标识，label 为展示名。 */
-export interface StatSeries {key: string; label: string; icon?: string; points: StatPoint[]}
-/** 紧凑点位：t/v/s 为 time/value/source 的缩写键。 */
-interface StatPointCompact {t: number; v: number; s?: string}
+/**
+ * 单个统计点位；source 标记该点的数据来源。
+ * 后端分桶后一个点代表一段时间：time 为桶起点，value 为末值，open/high/low 为首值与最值，count 为原始条数。
+ */
+export interface StatPoint {time: string; value: number; source?: string; open?: number; high?: number; low?: number; count?: number}
+/**
+ * 一条统计曲线：key 为筛选标识，label 为展示名；bucket 为后端分桶粒度（分钟），缺省表示逐点。
+ * truncated 为逐点曲线被截取时的行数上限：只含最近这么多条记录，更早的需缩短时间范围查看。
+ */
+export interface StatSeries {key: string; label: string; icon?: string; points: StatPoint[]; bucket?: number; truncated?: number}
+/** 紧凑点位：t/v/s 为 time/value/source 的缩写键；分桶点另带 o/h/l/n（首值、最高、最低、条数）。 */
+interface StatPointCompact {t: number; v: number; s?: string; o?: number; h?: number; l?: number; n?: number}
 /** 紧凑序列：points 改用紧凑点位，减小线上传输体积。 */
-interface StatSeriesCompact {key: string; label: string; icon?: string; points: StatPointCompact[]}
+interface StatSeriesCompact {key: string; label: string; icon?: string; points: StatPointCompact[]; bucket?: number; truncated?: number}
 /** 数值按顺序对应报表的共用时间轴。 */
-interface StatSeriesColumn {key: string; label: string; icon?: string; values: number[]; sources?: string[]}
+interface StatSeriesColumn {key: string; label: string; icon?: string; values: number[]; sources?: string[]; truncated?: number}
 /** series 的线上形态：紧凑序列或共用时间轴的列式，二者二选一。 */
 type StatSeriesWire = StatSeriesCompact | StatSeriesColumn
 /** 统计明细表：列名、二维数据行与默认排序。 */
@@ -109,12 +115,14 @@ export interface StatisticsReport {
   taskOptions?: {key: string; label: string; count: number}[]
   /** 本次出现的物品名、任务名的译名：{中文名: {语言: 名称}}；固定文案由前端翻译。 */
   glossary?: StatGlossary
+  /** 取回逐点原始曲线（可只取部分 key）：不分桶、不按图表起止时间裁剪，供原始记录表与导出使用。 */
+  loadRaw?: (keys?: string[]) => Promise<StatSeries[]>
 }
 /** 统计接口附带的名称对照：{中文名: {语言: 名称}}。 */
 export type StatGlossary = Record<string, Partial<Record<string, string>>>
 
 /** 统计报表的线上传输形态：series 用紧凑或列式编码，axis 为共用时间轴。 */
-export interface StatisticsReportWire extends Omit<StatisticsReport, 'series'> {
+export interface StatisticsReportWire extends Omit<StatisticsReport, 'series' | 'loadRaw'> {
   /** 共用时间轴（微秒整数）。 */
   axis?: number[]
   series: StatSeriesWire[]

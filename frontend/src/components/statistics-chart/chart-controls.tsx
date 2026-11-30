@@ -10,7 +10,7 @@ import type { ChartUi } from './shared'
 import type { ChartMode, ChartAxisMode } from '../../app/statisticsPrefs'
 
 /** 组装图表设置控件行：各下拉/输入受控属性由 StatisticsChart 传入。 */
-export function buildChartControls({ui, mode, setMode, bucket, setBucket, axisMode, setAxisMode, effectiveBucket, isCandlestick, isSingle, from, setFrom, to, setTo}: {
+export function buildChartControls({ui, mode, setMode, bucket, setBucket, axisMode, setAxisMode, effectiveBucket, serverBucket = 0, isCandlestick, isSingle, from, setFrom, to, setTo}: {
   ui: ChartUi
   mode: ChartMode
   setMode: (next: ChartMode) => void
@@ -19,6 +19,8 @@ export function buildChartControls({ui, mode, setMode, bucket, setBucket, axisMo
   axisMode: ChartAxisMode
   setAxisMode: (next: 'separate' | 'unified') => void
   effectiveBucket: number
+  /** 后端已分桶的粒度（分钟）；0 表示逐点，更细的选项不可选。 */
+  serverBucket?: number
   isCandlestick: boolean
   isSingle: boolean
   from: string
@@ -60,7 +62,7 @@ export function buildChartControls({ui, mode, setMode, bucket, setBucket, axisMo
       {ui('stats.bucket')}
       <Select value={String(effectiveBucket)} onValueChange={value => setBucket(Number(value))}>
         <SelectTrigger aria-label={ui('stats.bucket')}><SelectValue/></SelectTrigger>
-        <SelectContent>{bucketOptions(isCandlestick, ui).map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}</SelectContent>
+        <SelectContent>{bucketOptions(isCandlestick, ui).map(option => <SelectItem key={option.value} value={String(option.value)} disabled={option.value < serverBucket}>{option.label}</SelectItem>)}</SelectContent>
       </Select>
     </label>
 
@@ -84,5 +86,8 @@ export function buildChartControls({ui, mode, setMode, bucket, setBucket, axisMo
   </div>
 
   const rangeError = from && to && from > to ? <p className="preview-error" role="alert">{ui('stats.invalidRange')}</p> : null
-  return {controls, rangeError}
+  // 数据量大时后端按粒度聚合：数值与原始记录一致，只是曲线不再逐点；缩短起止时间可看更细粒度。
+  const bucketLabel = bucketOptions(false, ui).find(option => option.value === serverBucket)?.label
+  const bucketNote = serverBucket && bucketLabel ? <p className="panel-note">{ui('stats.autoBucket', {bucket: bucketLabel})}</p> : null
+  return {controls, rangeError, bucketNote}
 }

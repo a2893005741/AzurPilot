@@ -263,9 +263,13 @@ class Cl1Database:
         return self.store.directory
 
 
-    def get_stats(self, instance: str, month: str) -> Dict[str, Any]:
+    def get_stats(self, instance: str, month: str, families=None) -> Dict[str, Any]:
+        """读取实例月度统计；``families`` 限定要读的事件列表，见 ``read_month``。
+
+        部分读取只用于展示，不能用其结果调用 ``save_stats``。
+        """
         with self.store.transaction(write=False) as connection:
-            return self._get_stats_in_connection(connection, instance, month)
+            return self._get_stats_in_connection(connection, instance, month, families)
 
 
     def _empty_data(self, month: str) -> Dict[str, Any]:
@@ -587,9 +591,9 @@ class Cl1Database:
         save_month(conn, instance, month, data)
 
 
-    def _get_stats_in_connection(self, conn, instance, month):
+    def _get_stats_in_connection(self, conn, instance, month, families=None):
         from module.persistence.snapshots import read_month
-        data = read_month(conn, instance, month)
+        data = read_month(conn, instance, month, families)
         return self._empty_data(month) if data is None else data
 
     def _ensure_month_row(self, conn, instance: str, month: str, extra_bits: int = 0):
@@ -1370,7 +1374,7 @@ class Cl1Database:
             month = now.month
         key = f"{year:04d}-{month:02d}"
 
-        data = self.get_stats(instance, key)
+        data = self.get_stats(instance, key, families=())
         round_times = data.get("meow_round_times", [])
         battle_times = data.get("meow_battle_times", [])
         normalized_round_times = self._normalize_meow_round_times(round_times)
@@ -1921,7 +1925,7 @@ class Cl1Database:
             month = month or now.month
 
         month_key = f"{year:04d}-{month:02d}"
-        data = self.get_stats(instance, month_key)
+        data = self.get_stats(instance, month_key, families=("commission_income_entries",))
         return data.get("commission_income_entries", [])
 
     # ========== 科研掉落统计 ==========
@@ -2115,7 +2119,7 @@ class Cl1Database:
             month = month or now.month
 
         month_key = f"{year:04d}-{month:02d}"
-        data = self.get_stats(instance, month_key)
+        data = self.get_stats(instance, month_key, families=("research_drop_entries",))
         return data.get("research_drop_entries", [])
 
     def async_add_research_drop(
@@ -2164,7 +2168,7 @@ class Cl1Database:
             month = month or now.month
 
         month_key = f"{year:04d}-{month:02d}"
-        data = self.get_stats(instance, month_key)
+        data = self.get_stats(instance, month_key, families=("gem_commission_entries",))
         return data.get("gem_commission_entries", [])
 
     def get_gem_commission_stats(

@@ -274,6 +274,7 @@ def collect(
     start: datetime,
     end: datetime,
     task: t.Optional[str] = None,
+    record_limit: t.Optional[int] = None,
 ) -> dict:
     """汇总一段时间内的大世界掉落。
 
@@ -282,11 +283,12 @@ def collect(
         start (datetime): 统计起点（含）。
         end (datetime): 统计终点（不含）。
         task (str): 只看某个任务（genre）；None 表示全部大世界任务。
+        record_limit (int): 只格式化最近若干条记录；None 表示全部。条数统计不受影响。
 
     Returns:
         dict: {
             'items': [{'name','zh','en','rarity','kind','amount','count','avg'}, ...],
-            'records': [[时间, 任务, 海域, 掉落物], ...]（时间倒序）,
+            'records': [[时间, 任务, 海域, 掉落物], ...]（时间倒序，最多 record_limit 条）,
             'total': 口径内掉落总数量,
             'record_count': 口径内掉落记录条数,
             'tasks': [{'key','label','count'}, ...]（供任务筛选，顺序同配置页菜单）,
@@ -367,6 +369,7 @@ def collect(
     extra.sort(key=lambda name: (-amount_by_item[name], name))
     items.extend(build(name) for name in extra)
 
+    newest = sorted(picked, key=lambda record: record['ts'], reverse=True)
     record_rows = [
         [
             datetime.fromtimestamp(int(record['ts'])).isoformat(sep=' '),
@@ -377,7 +380,7 @@ def collect(
                 for name, amount in sorted(record['items'].items())
             ),
         ]
-        for record in sorted(picked, key=lambda record: record['ts'], reverse=True)
+        for record in (newest if record_limit is None else newest[:record_limit])
     ]
     tasks = available_tasks(counts=task_count, selected=task)
 
@@ -388,3 +391,28 @@ def collect(
         'record_count': len(picked),
         'tasks': tasks,
     }
+
+
+def total(
+    instance: str,
+    start: datetime,
+    end: datetime,
+    task: t.Optional[str] = None,
+) -> int:
+    """一段时间内口径物品的掉落总数量，与 collect()['total'] 相同，但在库内求和、不取明细。
+
+    Args:
+        instance (str): ALAS 实例名。
+        start (datetime): 统计起点（含）。
+        end (datetime): 统计终点（不含）。
+        task (str): 只看某个任务（genre）；None 表示全部大世界任务。
+
+    Returns:
+        int: 口径内掉落总数量。
+    """
+    from module.statistics.azurstats import AzurStats
+
+    amounts = AzurStats.sum_opsi_drop_amounts(
+        instance, int(start.timestamp()), int(end.timestamp()), task=task)
+    return sum(amount for name, amount in amounts.items()
+               if should_show(ITEM_ALIASES.get(name, name)))

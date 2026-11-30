@@ -474,6 +474,9 @@ const zhCN = {
   'stats.line': '折线',
   'stats.candlestick': 'K 线（开高低收）',
   'stats.bucket': '采样粒度',
+  'stats.autoBucket': '数据较多，曲线已按{bucket}聚合；最新值、变化、最值与原始记录条数仍按全部原始记录计算，缩短起止时间可查看更细粒度。',
+  'stats.rawLoading': '正在加载原始记录…',
+  'stats.rawTruncated': '记录过多，原始记录只列出最近 {count} 条；图表与汇总包含全部记录，缩短时间范围可查看更早的原始记录。',
   'stats.eachRecord': '每次记录',
   'stats.fiveMinutes': '5 分钟',
   'stats.hourly': '每小时',
@@ -574,6 +577,9 @@ export type UiTranslator = (key: UiKey, params?: TranslationParams) => string
 
 const enUS: Record<UiKey, string> = {
   'table.horizontalScroll': 'Scroll table horizontally',
+  'stats.autoBucket': 'Large dataset: the chart is aggregated at the “{bucket}” interval. Latest, change, extremes and record count still use every raw record; narrow the time range for finer detail.',
+  'stats.rawLoading': 'Loading raw records…',
+  'stats.rawTruncated': 'Too many records: raw records list only the latest {count}. The chart and summary include every record; narrow the time range to see earlier raw records.',
   'nav.plugins': "Plugins",
   'plugins.installed': "Installed plugins",
   'plugins.import': "Import .apu",
@@ -733,6 +739,9 @@ const enUS: Record<UiKey, string> = {
 
 const jaJP: Record<UiKey, string> = {
   'table.horizontalScroll': '表を横にスクロール',
+  'stats.autoBucket': 'データが多いため、グラフは{bucket}で集計しています。最新値・変化・最大最小・元記録数はすべての元記録から計算されます。期間を短くすると細かく表示できます。',
+  'stats.rawLoading': '元記録を読み込み中…',
+  'stats.rawTruncated': '記録が多いため、元記録は最新の {count} 件のみ表示しています。グラフと集計はすべての記録を含みます。期間を短くすると、より前の元記録を確認できます。',
   'nav.plugins': "プラグイン",
   'plugins.installed': "インストール済みプラグイン",
   'plugins.import': ".apu をインポート",
@@ -951,6 +960,9 @@ const jaJP: Record<UiKey, string> = {
 
 const zhTW: Record<UiKey, string> = {
   'table.horizontalScroll': '水平捲動表格',
+  'stats.autoBucket': '資料較多，曲線已按{bucket}彙總；最新值、變化、最值與原始記錄筆數仍依全部原始記錄計算，縮短起訖時間可查看更細粒度。',
+  'stats.rawLoading': '正在載入原始記錄…',
+  'stats.rawTruncated': '記錄過多，原始記錄只列出最近 {count} 筆；圖表與彙總包含全部記錄，縮短時間範圍可查看更早的原始記錄。',
   'nav.plugins': "外掛程式",
   'plugins.installed': "已安裝的外掛",
   'plugins.import': "匯入 .apu",

@@ -343,6 +343,13 @@ class StatisticsReportParams(InstanceParams):
     task: StrictStr | None = Field(default=None, pattern=r'^[a-z][a-z0-9_]{0,40}$')
     # 图表与原始记录都被隐藏时前端传 false，后端跳过序列的查询与构造
     include_series: StrictBool = True
+    # 图表取数：同批曲线有一条超过该点数时按时间分桶（开高低收与条数）；不传则逐点返回，原始记录与导出不传
+    max_points: StrictInt | None = Field(default=None, ge=100, le=1000000)
+    # 只返回这些曲线（原始记录表只取选中的曲线）；不传返回全部
+    keys: list[StrictStr] | None = Field(default=None, max_length=200)
+    # 图表的起止时间（本地墙上时钟，含两端分钟），只作用于曲线；不传不限
+    range_from: StrictStr | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$')
+    range_to: StrictStr | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$')
 
 
 class ResourceFlowsParams(InstanceParams):

@@ -280,12 +280,14 @@ class Router:
         Returns:
             dict: 统计报表数据。
         """
-        from module.api.statistics_service import compact_axis, report
+        from module.api.statistics_service import compact_axis, report, series_options
         from module.statistics.glossary import build_glossary, report_texts
         result = report(self.configs, params.instance, params.category, params.month,
                         params.days, params.period, research_series=params.series,
                         research_scope=params.scope, loot_task=params.task,
-                        include_series=params.include_series)
+                        include_series=params.include_series,
+                        series_options=series_options(params.max_points, params.keys,
+                                                      params.range_from, params.range_to))
         # 标签保持中文（前端按中文名查图标）；物品名、任务名的译名随报表附带，固定文案由前端翻译。
         return {**result, **compact_axis(result.get('series') or []), 'glossary': build_glossary(report_texts(result))}
 

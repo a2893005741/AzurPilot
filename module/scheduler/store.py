@@ -211,7 +211,7 @@ class ProgramStore:
             original.row_factory = sqlite3.Row
             original.execute('PRAGMA foreign_keys=ON')
             original.execute('BEGIN')
-            if original.execute('PRAGMA user_version').fetchone()[0] != VERSION:
+            if original.execute('PRAGMA user_version').fetchone()[0] not in (1, VERSION):
                 raise ValueError('调度切片版本不受支持')
             if original.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or original.execute('PRAGMA foreign_key_check').fetchone():
                 raise ValueError('调度切片未通过数据库检查')

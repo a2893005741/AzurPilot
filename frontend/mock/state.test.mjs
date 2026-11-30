@@ -182,10 +182,10 @@ describe('前端模拟服务', () => {
 
 
 
-  it('统计服务提供完整的 9 种资源、5 种大世界趋势及全部分类明细，空实例返回空数据', () => {
+  it('统计服务提供完整的 9 种资源、6 种大世界趋势及全部分类明细，空实例返回空数据', () => {
     const {dispatch} = createMockState()
     const overview = dispatch('overview.get', {instance: 'demo-main'})
-    expect(overview.resources).toHaveLength(12)
+    expect(overview.resources).toHaveLength(13)
     expect(overview.resources.every(item => item.value != null && item.record !== '2020-01-01 00:00:00')).toBe(true)
 
     const resources = dispatch('statistics.report', {instance: 'demo-main', category: 'resources', days: 7})
@@ -198,8 +198,8 @@ describe('前端模拟服务', () => {
       Number.isFinite(Date.parse(point.time.replace(' ', 'T'))) && Number.isFinite(point.value))).toBe(true)
 
     const action = dispatch('statistics.report', {instance: 'demo-main', category: 'action', days: 7})
-    expect(action.series).toHaveLength(5)
-    expect(action.series.map(s => s.label)).toEqual(['行动力', '行动力资产', '海里数', '作战补给凭证', '特别兑换凭证'])
+    expect(action.series).toHaveLength(6)
+    expect(action.series.map(s => s.label)).toEqual(['行动力', '行动力资产', '海里数', '作战补给凭证', '特别兑换凭证', 'META 点数'])
 
     const commission = dispatch('statistics.report', {instance: 'demo-main', category: 'commission'})
     expect(commission.series).toHaveLength(5)

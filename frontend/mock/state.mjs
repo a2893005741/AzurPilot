@@ -485,6 +485,7 @@ export function createMockState({ empty = false } = {}) {
         ActionPoint: { Value: 101 - index * 2, Total: apTotal },
         YellowCoin: { Value: 1520 - index * 20 },
         PurpleCoin: { Value: 340 - index * 10 },
+        MetaPt: { Value: 42000 - index * 500 },
         Core: { Value: 1280 - index * 15 },
         Medal: { Value: 650 - index * 5 },
         Merit: { Value: 18400 - index * 100 },
@@ -765,12 +766,12 @@ export function createMockState({ empty = false } = {}) {
           if (name === 'demo-alt') return []
           const baseMap = {
             oil: 14200, coin: 186420, gem: 2468, cube: 384, pt: 42500, core: 1280, medal: 650, merit: 18400, guild_coin: 7600,
-            ap: 101, asset: 5301, distance: 4520, yellow_coins: 1520, purple_coins: 340,
+            ap: 101, asset: 5301, distance: 4520, yellow_coins: 1520, purple_coins: 340, meta_pt: 42000,
             Chip: 240, total_exp_gained: 152000, battle_count: 36, total_run_time: 2490,
           }
           const resKeyMap = {
             oil: 'Oil', coin: 'Coin', gem: 'Gem', cube: 'Cube', pt: 'Pt', core: 'Core', medal: 'Medal', merit: 'Merit', guild_coin: 'GuildCoin',
-            ap: 'ActionPoint', yellow_coins: 'YellowCoin', purple_coins: 'PurpleCoin',
+            ap: 'ActionPoint', yellow_coins: 'YellowCoin', purple_coins: 'PurpleCoin', meta_pt: 'MetaPt',
           }
           const dbKey = resKeyMap[res] ?? res
           const base = get(name).values.Dashboard[dbKey]?.Value ?? baseMap[res] ?? 500
@@ -810,7 +811,8 @@ export function createMockState({ empty = false } = {}) {
         } else if (params.category === 'action') {
           result.series = reportSeries([
             ['ap', '行动力', 'ActionPoint'], ['asset', '行动力资产', 'asset'], ['distance', '海里数', 'distance'],
-            ['yellow_coins', '作战补给凭证', 'YellowCoin'], ['purple_coins', '特别兑换凭证', 'PurpleCoin']
+            ['yellow_coins', '作战补给凭证', 'YellowCoin'], ['purple_coins', '特别兑换凭证', 'PurpleCoin'],
+            ['meta_pt', 'META 点数', 'MetaPt']
           ])
         } else if (params.category === 'commission') {
           result.metrics = [

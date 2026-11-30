@@ -3110,7 +3110,8 @@
               "Merit",
               "GuildCoin",
               "YellowCoin",
-              "PurpleCoin"
+              "PurpleCoin",
+              "MetaPt"
             ],
             "title": "Resource",
             "type": "string"

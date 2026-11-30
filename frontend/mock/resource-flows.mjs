@@ -1,5 +1,5 @@
 /** 资源管理隔离场景：所有收支都留在内存，复用真实接口的筛选与分页形状。 */
-const labels = {Oil: '石油', Coin: '物资', Gem: '钻石', Cube: '心智魔方', Pt: '活动 PT', Core: '核心数据', Medal: '荣誉勋章', Merit: '功勋', GuildCoin: '舰队币', ActionPoint: '行动力', YellowCoin: '作战补给凭证', PurpleCoin: '特别兑换凭证', Chip: '心智单元', Food: '后宅粮食'}
+const labels = {Oil: '石油', Coin: '物资', Gem: '钻石', Cube: '心智魔方', Pt: '活动 PT', Core: '核心数据', Medal: '荣誉勋章', Merit: '功勋', GuildCoin: '舰队币', ActionPoint: '行动力', YellowCoin: '作战补给凭证', PurpleCoin: '特别兑换凭证', MetaPt: 'META 点数', Chip: '心智单元', Food: '后宅粮食'}
 const startTime = Date.now() - 12 * 3600_000
 const changes = [
   ['Commission', 'Oil', 1800, '奖励领取', 'recognition'], ['Commission', 'Coin', 2500, '奖励领取', 'recognition'],

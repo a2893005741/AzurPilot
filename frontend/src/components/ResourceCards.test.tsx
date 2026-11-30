@@ -6,7 +6,7 @@ import { AppContext, type AppContextValue } from '../app/context'
 import type { Resource } from '../api/types'
 import { translateUi } from '../i18n'
 import { setDashboardPref } from '../app/dashboardPrefs'
-import { actionPointDogIcon, moveResourceKey, ResourceCards } from './ResourceCards'
+import { actionPointDogIcon, defaultResourceKeys, moveResourceKey, ResourceCards } from './ResourceCards'
 
 function renderResources(resources: Resource[], selected = ['ActionPoint']) {
   return renderToStaticMarkup(
@@ -71,6 +71,14 @@ describe('资源卡片', () => {
     expect(html).toContain('<span>—</span>')
     expect(html).not.toContain('1,301')
     expect(html).not.toContain('<small>')
+  })
+
+  it('META 点数按需添加，使用独立图标且不进入默认卡片', () => {
+    const html = renderResources([{name: 'MetaPt', label: 'MetaPt', value: 1200}], ['MetaPt'])
+
+    expect(defaultResourceKeys).not.toContain('MetaPt')
+    expect(html).toContain('META 点数')
+    expect(html).toContain('meta_pt.webp')
   })
 
   it('其他资源仍显示当前值和上限', () => {

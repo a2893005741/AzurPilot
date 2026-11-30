@@ -15,6 +15,7 @@ const chartResourceIcons: Record<string, string> = withTranslatedKeys({
   '心智魔方': `${iconBase}cube.webp`,
   '魔方': `${iconBase}cube.webp`,
   '活动 PT': `${iconBase}pt.webp`,
+  'META 点数': `${iconBase}meta_pt.webp`,
   '核心数据': `${iconBase}core_data.webp`,
   '荣誉勋章': `${iconBase}honor_medal.webp`,
   '功勋': `${iconBase}merit.webp`,

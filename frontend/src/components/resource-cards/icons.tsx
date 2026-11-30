@@ -7,7 +7,7 @@ import { Box } from 'lucide-react'
 import type { Resource } from '../../api/types'
 import type { UiKey } from '../../i18n'
 /** 资源键 → i18n 标签键映射，卡片标题与选择网格共用。 */
-export const resourceLabels: Record<string, UiKey> = {Oil: 'resource.Oil', Coin: 'resource.Coin', Gem: 'resource.Gem', Cube: 'resource.Cube', Pt: 'resource.Pt', ActionPoint: 'resource.ActionPoint', YellowCoin: 'resource.YellowCoin', PurpleCoin: 'resource.PurpleCoin', Core: 'resource.Core', Medal: 'resource.Medal', Merit: 'resource.Merit', GuildCoin: 'resource.GuildCoin', Chip: 'resource.Chip', Distance: 'resource.Distance', ActionAsset: 'resource.ActionAsset'}
+export const resourceLabels: Record<string, UiKey> = {Oil: 'resource.Oil', Coin: 'resource.Coin', Gem: 'resource.Gem', Cube: 'resource.Cube', Pt: 'resource.Pt', MetaPt: 'resource.MetaPt', ActionPoint: 'resource.ActionPoint', YellowCoin: 'resource.YellowCoin', PurpleCoin: 'resource.PurpleCoin', Core: 'resource.Core', Medal: 'resource.Medal', Merit: 'resource.Merit', GuildCoin: 'resource.GuildCoin', Chip: 'resource.Chip', Distance: 'resource.Distance', ActionAsset: 'resource.ActionAsset'}
 const iconBase = import.meta.env.BASE_URL
 const iconImages: Record<string, string> = {
   Oil: `${iconBase}oil.webp`,
@@ -15,6 +15,7 @@ const iconImages: Record<string, string> = {
   Gem: `${iconBase}diamond.webp`,
   Cube: `${iconBase}cube.webp`,
   Pt: `${iconBase}pt.webp`,
+  MetaPt: `${iconBase}meta_pt.webp`,
   ActionPoint: `${iconBase}guild_coin.webp`,
   YellowCoin: `${iconBase}supply_token.webp`,
   PurpleCoin: `${iconBase}special_token.webp`,

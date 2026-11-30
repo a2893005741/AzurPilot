@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ResourceFlowReport, StatisticsReport } from '../api/types'
 import { localizeFlowReport, localizeReport, translateStatText, withTranslatedKeys } from './statisticsText'
+import { getChartIcon } from './statistics-chart/chart-icons'
 
 // 一-鿿 即 CJK 统一汉字区：断言翻译结果里不再有汉字残留。
 const han = /[一-鿿]/
@@ -72,6 +73,18 @@ describe('统计页后端文本翻译', () => {
     expect(shown.resources[0]).toMatchObject({label: 'Oil', group: 'Currency'})
     expect(shown.flows[0]?.operation).toBe('Reward collected')
     expect(shown.entries[0]?.operation).toBe('Change between tasks or offline')
+  })
+
+  it.each([
+    ['zh-CN', 'META 点数'],
+    ['en-US', 'META Sync Points'],
+    ['ja-JP', 'META同期ポイント'],
+    ['zh-TW', 'META 點數'],
+  ] as const)('META 趋势在 %s 显示对应标签并使用同一图标', (language, expected) => {
+    const label = translateStatText(language, 'META 点数')
+
+    expect(label).toBe(expected)
+    expect(getChartIcon({key: 'meta_pt', label, points: []})).toBe(`${import.meta.env.BASE_URL}meta_pt.webp`)
   })
 
   it('图标表补上译名后，翻译后的标签仍能找到图标', () => {

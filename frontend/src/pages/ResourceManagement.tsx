@@ -24,7 +24,7 @@ import {Sankey} from '../resources/Sankey'
 import type {UiKey} from '../i18n'
 import '../resources/resources.css'
 
-const resourceKeys: Record<string, UiKey> = {Oil: 'resource.Oil', Coin: 'resource.Coin', Gem: 'resource.Gem', Cube: 'resource.Cube', Pt: 'resource.Pt', Core: 'resource.Core', Medal: 'resource.Medal', Merit: 'resource.Merit', GuildCoin: 'resource.GuildCoin', ActionPoint: 'resource.ActionPoint', YellowCoin: 'resource.YellowCoin', PurpleCoin: 'resource.PurpleCoin', Chip: 'resource.Chip', Food: 'flow.food', URPt: 'flow.urPt', FurnitureCoin: 'flow.furnitureCoin', GachaTicket: 'flow.gachaTicket'}
+const resourceKeys: Record<string, UiKey> = {Oil: 'resource.Oil', Coin: 'resource.Coin', Gem: 'resource.Gem', Cube: 'resource.Cube', Pt: 'resource.Pt', MetaPt: 'resource.MetaPt', Core: 'resource.Core', Medal: 'resource.Medal', Merit: 'resource.Merit', GuildCoin: 'resource.GuildCoin', ActionPoint: 'resource.ActionPoint', YellowCoin: 'resource.YellowCoin', PurpleCoin: 'resource.PurpleCoin', Chip: 'resource.Chip', Food: 'flow.food', URPt: 'flow.urPt', FurnitureCoin: 'flow.furnitureCoin', GachaTicket: 'flow.gachaTicket'}
 
 /**
  * 油量控制面板：开关与目标值作为本地草稿编辑，保存时写入配置 General.OilControl.Enable/Target。

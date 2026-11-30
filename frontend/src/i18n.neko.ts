@@ -902,6 +902,7 @@ export const zhCNNeko: Record<UiKey, string> = {
   "resource.Gem": "红尖尖宝石喵",
   "resource.Cube": "心智魔方喵",
   "resource.Pt": "龙虾积分 PT喵",
+  "resource.MetaPt": "META 点数喵~",
   "resource.ActionPoint": "出海行动力喵",
   "resource.YellowCoin": "作战补给凭证喵~",
   "resource.PurpleCoin": "特别兑换凭证喵~",

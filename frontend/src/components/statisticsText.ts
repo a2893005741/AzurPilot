@@ -21,6 +21,7 @@ const TERMS: readonly Row[] = [
   ['心智魔方', 'Cubes', 'キューブ', '心智魔方'],
   ['魔方', 'Cubes', 'キューブ', '魔方'],
   ['活动 PT', 'Event PT', 'イベント PT', '活動 PT'],
+  ['META 点数', 'META Sync Points', 'META同期ポイント', 'META 點數'],
   ['核心数据', 'Core data', 'コアデータ', '核心數據'],
   ['荣誉勋章', 'Medals of Honor', '勲章', '榮譽勳章'],
   ['功勋', 'Merit', '戦果', '功勳'],

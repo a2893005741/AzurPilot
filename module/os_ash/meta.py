@@ -891,6 +891,19 @@ class OpsiAshBeacon(Meta):
         self._ensure_meta_page()
         self._attack_meta()
 
+    def _check_meta_pt_limit(self, pt) -> bool:
+        """当期 META 累计同步点数达到设定上限时自动关闭 META 作战任务。"""
+        if self.config.OpsiAshBeacon_AttackMode == 'current_dossier_only':
+            return False
+        limit = int(getattr(self.config, 'OpsiAshBeacon_MetaPtLimit', 0) or 0)
+        if limit <= 0 or not isinstance(pt, int) or isinstance(pt, bool) or pt < limit:
+            return False
+        logger.attr('META点数上限', f'{pt}/{limit}')
+        logger.hr(f'触发停止条件: META点数上限 ({pt}/{limit})')
+        logger.info(f'[META作战] 当期同步点数 {pt} 已达到设定上限 {limit}，自动取消 META 作战任务')
+        self.config.Scheduler_Enable = False
+        return True
+
     def run(self):
         """先处理信标和档案，再按实际档案状态决定支援，统一恢复装备、领奖并排期。
 
@@ -902,6 +915,7 @@ class OpsiAshBeacon(Meta):
         self._assist_pending = False
         self._meta_waiting = False
         self._meta_delay = {}
+        self._observed_meta_pt = None
         self.ui_ensure(page_reward)
         try:
             self._begin_beacon()
@@ -928,18 +942,27 @@ class OpsiAshBeacon(Meta):
                      or self.appear(BEACON_LIST, offset=(20, 20))
                      or self.appear(BEACON_MY, offset=(20, 20))
                      or self.appear(ASH_SHOWDOWN, offset=(30, 30)))):
-            BeaconReward(self.config, self.device).beacon_sync_record()
+            reward = BeaconReward(self.config, self.device)
+            if reward.beacon_sync_record():
+                pt = getattr(reward, 'last_meta_sync_pt', None)
+                if isinstance(pt, int) and not isinstance(pt, bool):
+                    self._observed_meta_pt = pt
         self.ui_goto_main()
 
         with self.config.multi_set():
             for meta in dict.fromkeys(self._meta_receive):
-                MetaReward(self.config, self.device).run(category=meta)
+                pt = MetaReward(self.config, self.device).run(category=meta)
+                if meta == 'beacon' and isinstance(pt, int) and not isinstance(pt, bool):
+                    self._observed_meta_pt = pt
             self._meta_receive = []
-            if not self._meta_waiting:
-                self._delay_meta(server_update=True)
-            delay = self._meta_delay
-            self._meta_delay = None
-            self._delay_meta(**delay)
+            if self._check_meta_pt_limit(self._observed_meta_pt):
+                self._meta_delay = None
+            else:
+                if not self._meta_waiting:
+                    self._delay_meta(server_update=True)
+                delay = self._meta_delay
+                self._meta_delay = None
+                self._delay_meta(**delay)
         # MetaReward 会导航到 META/档案页面，领取完毕后需返回主界面，
         # 否则下一个任务启动时游戏仍在 META 页面导致页面识别失败而卡死
         self.ui_goto_main()

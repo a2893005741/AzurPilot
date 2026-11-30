@@ -3050,7 +3050,8 @@
       "DossierSkipAssist": false,
       "RequestAssist": true,
       "EnsureFullyCollected": true,
-      "AutoCollectShip": true
+      "AutoCollectShip": true,
+      "MetaPtLimit": 0
     },
     "OpsiAshAssist": {
       "Enable": true,

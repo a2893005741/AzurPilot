@@ -59,10 +59,13 @@ class BeaconReward(Combat, UI):
     配置项:
         OpsiAshBeacon_AutoCollectShip: 是否自动收取 META 舰船
     """
+    last_meta_sync_pt = None
+
     def record_meta_sync_pt(self):
         """读取当前同步页截图，有效时记录当期累计同步点数。"""
         pt = OCR_META_SYNC_PT.ocr(self.device.image)
         if getattr(OCR_META_SYNC_PT, 'last_valid', False) and 0 <= pt <= 200000:
+            self.last_meta_sync_pt = pt
             LogRes(self.config).record('MetaPt', pt, observed=True)
             logger.attr('META同步值', pt)
             return pt
@@ -79,6 +82,7 @@ class BeaconReward(Combat, UI):
 
     def beacon_sync_record(self):
         """从信标相关页面采集点数；没有缓存截图时先截图。"""
+        self.last_meta_sync_pt = None
         return self.beacon_sync_enter()
 
     def _sync_page_enter(self, skip_first_screenshot, *, from_research):
@@ -321,8 +325,9 @@ class BeaconReward(Combat, UI):
         """
         if self.config.SERVER not in BEACON_REWARD_SERVERS:
             logger.info(f'[META-同步] MetaReward不支持 {self.config.SERVER} 服务器，请联系服务器维护者')
-            return
+            return None
 
+        self.last_meta_sync_pt = None
         self.ui_ensure(page_meta)
         self.meta_wait_reward_page()
 
@@ -341,6 +346,8 @@ class BeaconReward(Combat, UI):
             logger.info('[META-同步] 未找到META奖励红点')
             # 支援也会排入领奖流程；没有红点时，从当前研究室页面采集。
             self._sync_page_enter(skip_first_screenshot=True, from_research=True)
+
+        return self.last_meta_sync_pt
 
 
 class DossierReward(Combat, UI):
@@ -476,10 +483,18 @@ class MetaReward(BeaconReward, DossierReward):
 
         Args:
             category (str): 奖励类型，'beacon' 为信标奖励，'dossier' 为档案奖励。
+
+        Returns:
+            int | None: 当期信标流程实测到的累计同步点数；其余场景返回 None。
         """
         if category == "beacon":
-            BeaconReward(self.config, self.device).run()
+            beacon = BeaconReward(self.config, self.device)
+            pt = beacon.run()
+            self.last_meta_sync_pt = pt
+            return pt
         elif category == "dossier":
             DossierReward(self.config, self.device).run()
+            return None
         else:
             logger.info(f'[META-同步] 可能的错误参数 {category}，请联系开发者')
+            return None

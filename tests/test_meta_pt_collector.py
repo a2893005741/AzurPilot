@@ -106,9 +106,9 @@ class MetaPtCollectorTests(unittest.TestCase):
         self.reward.meta_reward_notice_appear = Mock(return_value=False)
         self.reward.appear = Mock(side_effect=[False, True])
         self.reward.appear_then_click = Mock(return_value=True)
-        self.reward.record_meta_sync_pt = Mock()
+        self.reward.record_meta_sync_pt = Mock(side_effect=lambda: setattr(self.reward, 'last_meta_sync_pt', 70000) or 70000)
 
-        self.reward.run()
+        self.assertEqual(self.reward.run(), 70000)
         self.reward.appear_then_click.assert_called_once_with(REWARD_ENTER, offset=(20, 20), interval=2)
         self.reward.device.screenshot.assert_called_once_with()
         self.reward.record_meta_sync_pt.assert_called_once_with()

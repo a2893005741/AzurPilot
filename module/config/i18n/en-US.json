@@ -3999,6 +3999,10 @@
     "AutoCollectShip": {
       "name": "Automatically obtain new META ships",
       "help": "New META ships will be automatically obtained when collecting rewards. When disabled, the \"Click to Sync\" button will not be clicked and must be collected manually."
+    },
+    "MetaPtLimit": {
+      "name": "META Sync Points Limit",
+      "help": "Automatically disable the META Showdown task once current-season META sync points reach this value (0 to disable; e.g. 25000 for max limit break, 70000 for all rewards). Ignored in dossier-only mode."
     }
   },
   "OpsiFleetFilter": {

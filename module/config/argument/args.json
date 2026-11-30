@@ -16536,6 +16536,14 @@
       "AutoCollectShip": {
         "type": "checkbox",
         "value": true
+      },
+      "MetaPtLimit": {
+        "type": "input",
+        "value": 0,
+        "validate": [
+          0,
+          200000
+        ]
       }
     },
     "OpsiAshAssist": {

@@ -1602,6 +1602,9 @@ OpsiAshBeacon:
   RequestAssist: true
   EnsureFullyCollected: true
   AutoCollectShip: true
+  MetaPtLimit:
+    value: 0
+    validate: [0, 200000]
 OpsiFleetFilter:
   Filter: |-
     Fleet-4 > CallSubmarine > Fleet-2 > Fleet-3 > Fleet-1

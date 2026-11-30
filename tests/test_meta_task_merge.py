@@ -93,6 +93,47 @@ class MetaTaskMergeTests(unittest.TestCase):
                     '恢复装备', '返回主页', '返回主页']
                 self.assertEqual(events, expected)
 
+    def test_meta_pt_limit_disables_task_from_sync_or_reward_path(self):
+        # 路径 1：经由「资讯同步」按钮采集到实测点数达标，自动关闭任务且不写排期。
+        runner = self.runner(assist=False)
+        runner.config.Scheduler_Enable = True
+        runner.config.OpsiAshBeacon_MetaPtLimit = 70000
+        runner.device.image = object()
+        runner.appear = lambda button, **kwargs: button is BEACON_LIST
+        with patch('module.os_ash.meta.BeaconReward') as reward:
+            reward.return_value.beacon_sync_record.return_value = True
+            reward.return_value.last_meta_sync_pt = 70000
+            runner.run()
+        self.assertFalse(runner.config.Scheduler_Enable)
+        runner.config.task_delay.assert_not_called()
+
+        # 路径 2：经由 MetaReward 领奖/同步页返回实测点数达标，同样关闭任务。
+        runner = self.runner(assist=True)
+        runner.config.Scheduler_Enable = True
+        runner.config.OpsiAshBeacon_MetaPtLimit = 25000
+        self.reward.return_value.run.return_value = 25200
+        runner.run()
+        self.assertFalse(runner.config.Scheduler_Enable)
+        runner.config.task_delay.assert_not_called()
+
+    def test_meta_pt_limit_respects_zero_below_threshold_none_and_dossier_only(self):
+        cases = (
+            ('current', 0, 70000),
+            ('current', 70000, 69999),
+            ('current', 70000, None),
+            ('current_dossier_only', 25000, 70000),
+        )
+        for mode, limit, pt in cases:
+            with self.subTest(mode=mode, limit=limit, pt=pt):
+                runner = self.runner(assist=True)
+                runner.config.Scheduler_Enable = True
+                runner.config.OpsiAshBeacon_AttackMode = mode
+                runner.config.OpsiAshBeacon_MetaPtLimit = limit
+                self.reward.return_value.run.return_value = pt
+                runner.run()
+                self.assertTrue(runner.config.Scheduler_Enable)
+                runner.config.task_delay.assert_called_once_with(server_update=True)
+
     def test_incomplete_assist_still_runs_beacon_and_retries(self):
         runner = self.runner(complete=False)
         runner.run()

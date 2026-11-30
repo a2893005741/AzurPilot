@@ -779,6 +779,7 @@ class GeneratedConfig:
     OpsiAshBeacon_RequestAssist = True
     OpsiAshBeacon_EnsureFullyCollected = True
     OpsiAshBeacon_AutoCollectShip = True
+    OpsiAshBeacon_MetaPtLimit = 0
 
     # 配置组 `OpsiFleetFilter`
     OpsiFleetFilter_Filter = 'Fleet-4 > CallSubmarine > Fleet-2 > Fleet-3 > Fleet-1'

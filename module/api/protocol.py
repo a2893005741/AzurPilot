@@ -350,6 +350,8 @@ class StatisticsReportParams(InstanceParams):
     # 图表的起止时间（本地墙上时钟，含两端分钟），只作用于曲线；不传不限
     range_from: StrictStr | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$')
     range_to: StrictStr | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$')
+    # 仓库物品详情：与库存表图标列相同的稳定标识，不按显示名称匹配。
+    storage_item: StrictStr | None = None
 
 
 class ResourceFlowsParams(InstanceParams):

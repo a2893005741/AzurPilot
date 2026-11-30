@@ -285,7 +285,7 @@ class Router:
         result = report(self.configs, params.instance, params.category, params.month,
                         params.days, params.period, research_series=params.series,
                         research_scope=params.scope, loot_task=params.task,
-                        include_series=params.include_series,
+                        include_series=params.include_series, storage_item=params.storage_item,
                         series_options=series_options(params.max_points, params.keys,
                                                       params.range_from, params.range_to))
         # 标签保持中文（前端按中文名查图标）；物品名、任务名的译名随报表附带，固定文案由前端翻译。

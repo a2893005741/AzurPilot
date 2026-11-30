@@ -2913,6 +2913,18 @@
             ],
             "default": null,
             "title": "Range To"
+          },
+          "storage_item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Item"
           }
         },
         "required": [

@@ -409,6 +409,11 @@ class FrameTimer:
 
 class InventoryDevice:
     """按真实滚动条几何生成完整材料列表截图，记录所有操作。"""
+
+    # 模拟走分页采集的 HTTP 设备，不把分页用例切到长图扫描。
+    serial = 'http://inventory.test'
+    is_over_http = True
+
     def __init__(self):
         images = [load_image(str(FIXTURES / f'page_{n}.png')) for n in range(1, 5)]
         strips = []

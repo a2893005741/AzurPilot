@@ -93,12 +93,11 @@ class ScanFailureTests(unittest.TestCase):
         for error, message in ((MindCalculatorScanError('离线中止'), '离线中止'),
                                (MemoryError('模拟分配失败'), '内存不足.*保留共享扫描数据')):
             with self.subTest(error=type(error).__name__):
-                scanner._scan_pages = Mock(side_effect=error)
+                scanner._scan_continuous = Mock(side_effect=error)
                 with patch('module.config.utils.filepath_config', return_value=str(config_path)), \
                         patch('module.retire.dock_scan.server.server', 'cn'), \
-                        patch('module.retire.dock_scan.DOCK_SCROLL') as scroll, patch('module.ocr.al_ocr.AlOcr') as ocr, \
+                        patch('module.ocr.al_ocr.AlOcr') as ocr, \
                         patch('module.retire.enhancement.OCR_DOCK_AMOUNT.ocr', return_value=(1, 0, 1)):
-                    scroll.appear.return_value = scroll.at_top.return_value = True
                     with self.assertRaisesRegex(MindCalculatorScanError, message):
                         scanner.run()
                 self.assertEqual(config.data, previous)

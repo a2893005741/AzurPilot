@@ -31,7 +31,7 @@ class StorageScheduleTests(unittest.TestCase):
         self.enterContext(patch('module.config.config.current_time', return_value=self.now))
         self.enterContext(patch.object(self.module.logger, 'info'))
         self.enterContext(patch.object(self.module.logger, 'hr'))
-        self.catalog = Mock(servers=['cn'], version='schedule')
+        self.catalog = Mock(servers=['cn'], version='schedule', full=False)
         self.catalog.snapshot_items.return_value = []
         self.enterContext(patch.object(self.module, 'StorageCatalog', return_value=self.catalog))
         self.enterContext(patch.object(self.module.server, 'server', 'cn'))

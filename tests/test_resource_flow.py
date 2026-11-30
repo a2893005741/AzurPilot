@@ -100,8 +100,8 @@ class ResourceFlowTests(unittest.TestCase):
         task.ui_goto_storage = Mock()
         task._storage_enter_material = Mock()
         task._scan_pass = Mock(return_value=SimpleNamespace(rows=[], pages=1))
-        catalog = Mock(servers=['cn'], version=1)
-        catalog.snapshot_items.return_value = [{'id': 'Chip', 'amount': 13393}]
+        catalog = Mock(servers=['cn'], version=1, full=False, tracked_ids={'CognitiveChips'})
+        catalog.snapshot_items.return_value = [{'id': 'CognitiveChips', 'amount': 13393}]
         with flow.task_session('testpilot', 'StorageStatistics'), patch('module.storage.statistics.StorageCatalog', return_value=catalog), patch('module.storage.statistics.save_snapshot') as save:
             task.run()
         self.assertEqual(1, task._scan_pass.call_count)

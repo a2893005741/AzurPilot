@@ -418,7 +418,6 @@ class ServiceTests(unittest.TestCase):
                 with patch('module.config.utils.filepath_config', return_value=path), \
                         patch('module.config.config.filepath_config', return_value=path), \
                         patch('module.config.config_updater.filepath_config', return_value=path), \
-                        patch('module.retire.dock_scan.DOCK_SCROLL') as scrollbar, \
                         patch('module.retire.dock_scan.server.server', 'cn'), \
                         patch('module.retire.enhancement.OCR_DOCK_AMOUNT.ocr', return_value=(1, 0, 1)), \
                         patch('module.ocr.al_ocr.AlOcr'):
@@ -434,13 +433,12 @@ class ServiceTests(unittest.TestCase):
                     scanner._close_search = Mock()
                     scanner.appear = lambda button, *args, **kwargs: button is DOCK_SEARCH_CLOSED
                     scanner._prune_scan_evidence = Mock()
-                    scrollbar.appear.return_value = scrollbar.at_top.return_value = True
-                    def collect(*args):
+                    def collect(_names, _levels, _expected_count):
                         if changed:
                             database.patch_cards([dict(id=card_id, review=True)], original['revision'])
                         scanner._scan_slots = [dict(ship('拉菲', level=110), group_type=10117)]
                         scanner._scan_metadata = dict(reached_bottom=True, physical_count=1)
-                    scanner._scan_pages = Mock(side_effect=collect)
+                    scanner._scan_continuous = Mock(side_effect=collect)
                     if changed:
                         with self.assertRaises(MindCalculatorScanError) as error:
                             scanner.run()

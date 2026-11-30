@@ -72,7 +72,8 @@ test('character cards fade in local and domestic art and keep copy edits across 
   ]})
   await page.goto('about:blank')
   await page.setViewportSize({width: 1280, height: 1000})
-  await page.goto(`/#/i/${instance}/task/FleetAnalysis?tab=data`, {waitUntil: 'domcontentloaded'})
+  const ledgerUrl = `/#/i/${instance}/task/FleetAnalysis?tab=data`
+  await page.goto(ledgerUrl, {waitUntil: 'domcontentloaded'})
   const cards = page.locator('.ledger-ship-card')
   await expect(cards).toHaveCount(9)
   await expect(page.getByRole('button', {name: '角色卡', exact: true})).toHaveAttribute('aria-pressed', 'true')
@@ -286,6 +287,9 @@ test('character cards fade in local and domestic art and keep copy edits across 
   await card.scrollIntoViewIfNeeded()
   await expect(card.locator('.ledger-card-rarity')).toHaveAttribute('src', /rarity\/ssr-emblem\.webp$/)
   await expect(card.locator('.ledger-card-rarity')).toHaveAttribute('alt', 'SR')
+  // Keep the target copy in the URL across language reloads. The ledger can
+  // bring a focused virtual row into range before its card exists in the DOM.
+  await page.goto(`${ledgerUrl}&ship=${retrofit.id}`)
   const retrofitCard = page.locator(`#ledger-ship-${retrofit.id}`)
   await retrofitCard.scrollIntoViewIfNeeded()
   await expect(retrofitCard.locator('.ledger-card-form')).toHaveAttribute('src', /ship-cards\/retrofit\/en\/ssr-retrofit\.webp$/)

@@ -38,6 +38,11 @@ def main():
             patch('module.api.app.proxy_fetch', return_value=(background_svg, 'image/svg+xml')), \
             patch('module.base.api_client.ApiClient.get_announcement', return_value=None):
         root = fixture(directory)
+        # 共用的 fixture 只带 zh-CN、en-US；界面切到其它语言时配置架构会读取对应 i18n 文件，缺失则整页报错。
+        for language in ('ja-JP', 'zh-TW', 'zh-CN-neko'):
+            target = root / f'module/config/i18n/{language}.json'
+            if not target.exists():
+                shutil.copy(ROOT / f'module/config/i18n/{language}.json', target)
         shutil.copytree(ROOT / 'frontend/dist', root / 'frontend/dist')
         # 活动候选按实例服务器过滤，当期国服可能只有一个活动；固定两个有地图文件的活动供统一活动用例切换。
         # 上游刷新当期活动后旧活动可能不在全服 option 中，统一活动候选也一并补齐。

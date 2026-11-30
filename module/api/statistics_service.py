@@ -1,10 +1,15 @@
 """复用既有统计源，为分类页面提供指标、时间线和可导出的明细。"""
+from __future__ import annotations
+
 import math
 import threading
 from datetime import datetime, timedelta
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
-import numpy as np
+# numpy 只在分桶时按需导入：WebSocket 推送循环会在事件循环线程里导入本模块取指纹，
+# 顶层导入 numpy 会让首次导入阻塞事件循环。
+if TYPE_CHECKING:
+    import numpy as np
 
 from module.api.protocol import ApiError
 from module.persistence.database import configured_database, get_database
@@ -188,6 +193,7 @@ def _as_float(value) -> float:
 
 def _column_values(timed: list[tuple], key: str) -> np.ndarray:
     """取一列数值为浮点数组，缺失记为 NaN；整列能直接转换时走向量化，否则逐个转换。"""
+    import numpy as np
     raw = [row.get(key) for _, row in timed]
     try:
         return np.array(raw, dtype=float)
@@ -203,6 +209,7 @@ def _bucket_starts(micros: np.ndarray, minutes: int) -> np.ndarray:
 
 def _bucket_count(micros: np.ndarray, minutes: int) -> int:
     """已排序点位按该粒度分桶后的桶数。"""
+    import numpy as np
     if not len(micros):
         return 0
     starts = _bucket_starts(micros, minutes)
@@ -224,12 +231,13 @@ def bucket_points(micros: np.ndarray, values: np.ndarray, minutes: int) -> list[
     """
     if not len(values):
         return []
+    import numpy as np
     starts = _bucket_starts(micros, minutes)
     edges = np.flatnonzero(starts[1:] != starts[:-1]) + 1
     heads = np.concatenate(([0], edges))
     tails = np.concatenate((edges - 1, [len(values) - 1]))
     counts = np.diff(np.concatenate((heads, [len(values)])))
-    return [{'t': t, 'v': v, 'o': o, 'h': h, 'l': l, 'n': n} for t, v, o, h, l, n in zip(
+    return [{'t': t, 'v': v, 'o': o, 'h': h, 'l': low, 'n': n} for t, v, o, h, low, n in zip(
         starts[heads].tolist(), values[tails].tolist(), values[heads].tolist(),
         np.maximum.reduceat(values, heads).tolist(), np.minimum.reduceat(values, heads).tolist(), counts.tolist())]
 
@@ -269,6 +277,7 @@ def series_list(rows: list[dict], columns: list[tuple], options: SeriesOptions =
 
     # 行数不超过上限时任何一条曲线都不可能超出，直接走逐点路径。
     if options.max_points is not None and len(timed) > options.max_points:
+        import numpy as np
         micros = np.fromiter((item[0] for item in timed), dtype=np.int64, count=len(timed))
         arrays = []
         for key, label in columns:

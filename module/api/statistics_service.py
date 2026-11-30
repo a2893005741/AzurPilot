@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import threading
 from datetime import datetime, timedelta
+from operator import itemgetter
 from typing import TYPE_CHECKING, NamedTuple
 
 # numpy 只在分桶时按需导入：WebSocket 推送循环会在事件循环线程里导入本模块取指纹，
@@ -201,6 +202,20 @@ def _column_values(timed: list[tuple], key: str) -> np.ndarray:
         return np.array([_as_float(value) for value in raw], dtype=float)
 
 
+def _value_matrix(timed: list[tuple], keys: list[str]) -> np.ndarray | None:
+    """一次取出各行全部曲线列为浮点矩阵（每列一条曲线），缺失记为 NaN。
+
+    逐列逐行 ``row.get`` 在十几万行、九条曲线时是分桶的主要开销；这里用 C 实现的 itemgetter 按行取。
+    有行缺列或某列含无法整体转换的值时返回 None，由调用方逐列走 ``_column_values``，规则不变。
+    """
+    import numpy as np
+    getter = itemgetter(*keys)
+    try:
+        return np.array([getter(row) for _, row in timed], dtype=float).reshape(len(timed), len(keys))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def _bucket_starts(micros: np.ndarray, minutes: int) -> np.ndarray:
     """桶起点按墙上时钟截断，与前端按本地时间截断一致（墙上时钟按协调世界时编码）。"""
     width = minutes * 60 * 1000000
@@ -279,9 +294,10 @@ def series_list(rows: list[dict], columns: list[tuple], options: SeriesOptions =
     if options.max_points is not None and len(timed) > options.max_points:
         import numpy as np
         micros = np.fromiter((item[0] for item in timed), dtype=np.int64, count=len(timed))
+        matrix = _value_matrix(timed, [key for key, _ in columns])
         arrays = []
-        for key, label in columns:
-            values = _column_values(timed, key)
+        for index, (key, label) in enumerate(columns):
+            values = matrix[:, index] if matrix is not None else _column_values(timed, key)
             finite = np.isfinite(values)
             arrays.append((key, label, micros[finite], values[finite]))
         if max(len(values) for *_, values in arrays) > options.max_points:
@@ -495,13 +511,16 @@ def _report(configs, instance: str, category: str, month: str, days: int, period
             # 窗口过滤下推到 SQL，只读窗口内的行。
             # 该分类展示的序列不含大世界货币，跳过密文解密（它们是资源快照里解密开销最大的一批）。
             limit = _row_limit(series_options)
-            rows = get_resource_timeline(instance, limit=-1 if limit is None else limit + 1, since=start.isoformat(sep='T'),
-                                         until=end.isoformat(sep='T'), include_opsi=False)
-            rows, truncated = _cap_rows(rows, limit, result)
             resource_items = [
                 (name, key) for name, key in RESOURCE_COLUMNS.items()
                 if name not in ('ActionPoint', 'YellowCoin', 'PurpleCoin')
             ]
+            # 只读要构造的曲线列：原始记录按单条曲线取时只读一列。
+            wanted = tuple(key for _, key in resource_items
+                           if series_options is None or series_options.keys is None or key in series_options.keys)
+            rows = get_resource_timeline(instance, limit=-1 if limit is None else limit + 1, since=start.isoformat(sep='T'),
+                                         until=end.isoformat(sep='T'), include_opsi=False, columns=wanted)
+            rows, truncated = _cap_rows(rows, limit, result)
             result['series'] = _mark_truncated(series_list(
                 rows, [(key, RESOURCE_LABELS[name]) for name, key in resource_items], series_options), truncated)
         return result

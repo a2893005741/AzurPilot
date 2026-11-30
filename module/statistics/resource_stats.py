@@ -136,6 +136,7 @@ def get_resource_timeline(
     since: str = None,
     until: str = None,
     include_opsi: bool = True,
+    columns: tuple = None,
 ) -> List[Dict[str, Any]]:
     """获取资源快照时间序列数据，用于绘制资源变化曲线。
 
@@ -145,13 +146,20 @@ def get_resource_timeline(
         since: 起始时间（ISO 文本，含）。为空表示不限
         until: 结束时间（ISO 文本，含）。为空表示不限
         include_opsi: 是否返回大世界三列（行动力/黄币/紫币）。
+        columns: 只读取这些资源列（``RESOURCE_COLUMNS`` 的值），每行只含 ``ts`` 与这些列；
+            为空时读取整行。一个月十几万行时，整行转字典是取数的主要开销。
 
     Returns:
         list[dict]: 按时间排序的快照列表，每个包含:
             - ts: ISO 格式时间戳
             - oil, coin, gem, pt, cube, core, medal, merit, guild_coin,
               action_point, yellow_coin, purple_coin: 资源数值（可能为 None）
+
+    Raises:
+        ValueError: columns 含未知列名（列名会拼进 SQL，必须来自白名单）。
     """
+    if columns is not None and any(column not in RESOURCE_COLUMNS.values() for column in columns):
+        raise ValueError(f'未知的资源列: {columns}')
     try:
         _ensure_table()
         with _database().transaction(write=False) as conn:
@@ -165,6 +173,17 @@ def get_resource_timeline(
             if until is not None:
                 where += ' AND ts <= ?'
                 params.append(until)
+            if columns is not None:
+                names = ('ts', *columns)
+                cursor = conn.cursor()
+                cursor.row_factory = None
+                rows = cursor.execute(
+                    f'SELECT {", ".join(names)} FROM resource_snapshots WHERE {where} ORDER BY id DESC LIMIT ?',
+                    (*params, limit),
+                ).fetchall()
+                result = [dict(zip(names, row)) for row in rows]
+                result.reverse()
+                return result
             rows = conn.execute(
                 f'SELECT * FROM resource_snapshots WHERE {where} ORDER BY id DESC LIMIT ?',
                 (*params, limit),

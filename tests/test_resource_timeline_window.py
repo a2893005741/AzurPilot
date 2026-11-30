@@ -66,6 +66,35 @@ def test_timeline_until_drops_every_row_after_window():
         shutil.rmtree(directory, ignore_errors=True)
 
 
+def test_timeline_columns_project_the_same_rows():
+    """只读部分列时与整行读取同序同值，最近 N 条的截取不变；未知列名直接报错，不拼进 SQL。"""
+    directory = tempfile.mkdtemp(prefix='azurpilot-resource-')
+    case = unittest.TestCase()
+    install_store(case, directory)
+    database = Path(directory) / 'config' / 'azurstats_local.db'
+    original_db, original_ensured = resource_stats._LOCAL_DB, resource_stats._table_ensured
+    resource_stats._LOCAL_DB, resource_stats._table_ensured = str(database), False
+    try:
+        resource_stats._ensure_table()
+        for day in range(1, 11):
+            assert resource_stats.record_resource_snapshot(
+                'default', {'Oil': day, 'Coin': 100 + day} if day % 3 else {'Oil': day},
+                observed_at=datetime(2026, 1, day))
+
+        for kwargs in ({}, {'since': '2026-01-03T00:00:00', 'until': '2026-01-08T00:00:00'}, {'limit': 4}):
+            whole = resource_stats.get_resource_timeline('default', include_opsi=False, **kwargs)
+            lean = resource_stats.get_resource_timeline('default', include_opsi=False, columns=('oil', 'coin'), **kwargs)
+            case.assertEqual(lean, [{key: row[key] for key in ('ts', 'oil', 'coin')} for row in whole])
+        case.assertEqual([row['oil'] for row in resource_stats.get_resource_timeline('default', limit=4, columns=('oil',))],
+                         [7, 8, 9, 10])
+        with case.assertRaises(ValueError):
+            resource_stats.get_resource_timeline('default', columns=('oil; DROP TABLE resource_snapshots',))
+    finally:
+        resource_stats._LOCAL_DB, resource_stats._table_ensured = original_db, original_ensured
+        case.doCleanups()
+        shutil.rmtree(directory, ignore_errors=True)
+
+
 def test_report_month_window_excludes_snapshots_after_the_month():
     """资源趋势按选定月份取窗口：月内全要，月外一条都不带。"""
     directory = tempfile.mkdtemp(prefix='azurpilot-resource-')

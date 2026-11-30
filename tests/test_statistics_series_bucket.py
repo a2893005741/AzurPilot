@@ -103,6 +103,25 @@ class SeriesBucketTests(unittest.TestCase):
         bucketed = series_list(rows, [('oil', '石油')], SeriesOptions(max_points=100))
         self.assertEqual(compact_axis(bucketed), {'series': bucketed})
 
+    def test_value_matrix_matches_per_column_extraction(self):
+        """整行取值成矩阵与逐列取值结果一致；有行缺列或含无法转换的值时退回逐列，结果同样一致。"""
+        columns = [('oil', '石油'), ('coin', '物资')]
+        clean = make_rows(3000)[:-1]
+        for index, odd in enumerate(('12', True, float('inf'), float('nan'), None)):
+            clean[index * 500]['oil'] = odd
+        missing = make_rows(3000)
+        del missing[100]['coin']
+        broken = make_rows(3000)
+        broken[200]['coin'] = 'abc'
+        options = SeriesOptions(max_points=100)
+        for name, rows in (('clean', clean), ('missing', missing), ('broken', broken)):
+            with self.subTest(rows=name):
+                with patch.object(statistics_service, '_value_matrix', return_value=None):
+                    expected = series_list(rows, columns, options)
+                self.assertEqual(series_list(rows, columns, options), expected)
+        self.assertIsNotNone(statistics_service._value_matrix([(0, row) for row in clean], ['oil', 'coin']))
+        self.assertIsNone(statistics_service._value_matrix([(0, row) for row in missing], ['oil', 'coin']))
+
 
 class ReportBucketTests(unittest.TestCase):
     def setUp(self):
@@ -137,6 +156,25 @@ class ReportBucketTests(unittest.TestCase):
         self.assertEqual(selected['series'], [raw_oil])
         self.assertEqual(bucketed['metrics'], plain['metrics'])
         self.assertEqual(bucketed['tables'], plain['tables'])
+
+    def test_report_reads_only_needed_columns_with_identical_series(self):
+        """资源报表只读要构造的列；与读整行时的曲线逐项相同。"""
+        original = resource_stats.get_resource_timeline
+        requested = []
+
+        def whole_rows(*args, columns=None, **kwargs):
+            requested.append(columns)
+            return original(*args, **kwargs)
+
+        cases = {'plain': None, 'chart': SeriesOptions(max_points=100), 'raw oil': series_options(keys=['oil'])}
+        for name, options in cases.items():
+            with self.subTest(case=name):
+                lean = report(self.configs, 'default', 'resources', '2026-11', 7, 'month', series_options=options)
+                with patch.object(resource_stats, 'get_resource_timeline', whole_rows):
+                    whole = report(self.configs, 'default', 'resources', '2026-11', 7, 'month', series_options=options)
+                self.assertEqual(lean, whole)
+        self.assertEqual(requested[-1], ('oil',))
+        self.assertEqual(len(requested[0]), 9)
 
 
     def test_chart_reads_every_row_and_raw_cap_is_flagged(self):

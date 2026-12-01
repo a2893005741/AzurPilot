@@ -25,6 +25,9 @@ MAX_SHELL_OUTPUT = 4000
 # input text 由设备端 sh 执行，只放行不会触发 shell 解析的字符。
 TEXT_PATTERN = re.compile(r'^[A-Za-z0-9 .,_:/@+\-=]*$')
 SHELL_ARGUMENT_PATTERN = re.compile(r'^[A-Za-z0-9_.:/-]+$')
+# 开发截图的文件名标签。只放行 ASCII：cv2.imread 读不了含中文的路径，
+# 中文标签会让后续裁模板、离线识别直接读图失败。
+SNAPSHOT_NAME_PATTERN = r'^[A-Za-z0-9_-]{0,64}$'
 
 KEYCODES = {
     'HOME': 3, 'BACK': 4, 'CALL': 5, 'ENDCALL': 6, 'VOLUME_UP': 24,

@@ -2747,6 +2747,32 @@
       },
       "channel": "data"
     },
+    "preview.snapshot": {
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "description": "主动截图：name 为可选的文件名标签，规则与 MCP 截图标签一致。",
+        "properties": {
+          "instance": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Instance",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "pattern": "^[A-Za-z0-9_-]{0,64}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance"
+        ],
+        "title": "SnapshotParams",
+        "type": "object"
+      }
+    },
     "statistics.refreshLoot": {
       "mutates": true,
       "params": {

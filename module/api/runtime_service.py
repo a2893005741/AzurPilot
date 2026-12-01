@@ -300,6 +300,28 @@ class RuntimeService:
         from module.runtime.preview import hub
         return hub.get(instance)
 
+    def snapshot(self, instance: str, name: str = '') -> dict:
+        """主动采集一帧画面并另存无损 PNG，供开发模板与 OCR 素材使用。
+
+        与 capture 不同，这里不依赖运行器产生的帧：截图在独立设备子进程中完成，
+        实例空闲时也能截图。新帧同时推送到预览通道，打开截图视图的页面会直接刷新。
+
+        Args:
+            instance: 实例名称。
+            name: 可选的文件名标签。
+
+        Returns:
+            dict: 预览帧字典，另含 PNG 的绝对路径 ``path``。
+        """
+        self.configs.path(instance)
+        from module.mcp.execution import run_device
+        from module.runtime.preview import hub
+        raw = run_device('get_screenshot', instance, {'save': True, 'name': name})
+        frame = {'instance': instance, 'capturedAt': raw['captured_at'],
+                 'image': 'data:image/jpeg;base64,' + raw['image'], 'path': raw['saved_path']}
+        hub.publish(instance, frame)
+        return frame
+
     @configured_database
     def statistics(self, instance: str, days: int, resource: str) -> dict:
         """获取指定时间范围内的资源趋势历史数据。

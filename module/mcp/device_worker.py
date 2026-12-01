@@ -132,21 +132,47 @@ def restart_adb():
             'text': f'Restarted ADB service using {adb}; online: {devices}'}
 
 
-def capture(device, instance):
+def snapshot_path(instance, label=''):
+    """
+    开发截图的落盘路径：``screenshots/<实例>/<时间>[_<标签>].png``。
+
+    标签已由各入口的参数校验限制为 ``SNAPSHOT_NAME_PATTERN``，这里不再处理路径分隔符。
+
+    Args:
+        instance (str): 实例名称。
+        label (str): 可选的文件名标签，便于事后按界面查找。
+
+    Returns:
+        Path: 尚不存在的绝对路径，所在目录已创建。
+    """
+    directory = (Path('screenshots') / instance).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    stem = datetime.now().strftime('%Y%m%d-%H%M%S-%f')[:-3] + (f'_{label}' if label else '')
+    return directory / f'{stem}.png'
+
+
+def capture(device, instance, save=None):
     """
     采集一帧画面并登记观测帧记录。
 
     Args:
         device: 已初始化的 Device 实例。
         instance (str): 实例名称，用于隔离帧缓存。
+        save (str | None): 非 None 时另存一份无损 PNG，值为文件名标签（可为空串）。
+            JPEG 只用于回传预览，模板裁剪和 OCR 调试需要无损原图。
 
     Returns:
-        dict: 含 JPEG base64、帧标识、尺寸、方向、采集时间、后端与灰度签名。
+        dict: 含 JPEG base64、帧标识、尺寸、方向、采集时间、后端与灰度签名；
+            保存时另含 ``saved_path``。
     """
     from PIL import Image
 
     buffered = BytesIO()
     image = Image.fromarray(device.screenshot())
+    saved_path = None
+    if save is not None:
+        saved_path = snapshot_path(instance, save)
+        image.save(saved_path, format='PNG')
     width, height = image.size
     # 状态栏的时钟与电量会自然跳动，不裁掉会让「画面未变化」误判为已变化。
     body = image.convert('L').crop((0, int(height * STATUS_BAR_RATIO), width, height))
@@ -165,7 +191,7 @@ def capture(device, instance):
     }
     save_frame(instance, record)
     image.save(buffered, format='JPEG')
-    return {
+    result = {
         'image': base64.b64encode(buffered.getvalue()).decode('ascii'),
         'frame_id': frame_id,
         'width': width,
@@ -176,6 +202,9 @@ def capture(device, instance):
         'backend': record['backend'],
         'signature': signature,
     }
+    if saved_path is not None:
+        result['saved_path'] = saved_path.as_posix()
+    return result
 
 
 def verify_observation(record, current):
@@ -310,7 +339,7 @@ def perform(operation, instance, params=None):
         device.emulator_start()
         return {'text': f'Success: Restarted emulator for {instance}'}
     if operation == 'get_screenshot':
-        return capture(device, instance)
+        return capture(device, instance, params.get('name', '') if params.get('save') else None)
     if operation not in CONTROL_OPERATIONS:
         raise ValueError('未知设备操作')
     if operation == 'adb_shell':
@@ -369,5 +398,6 @@ def execute(operation, instance, params, result_path):
     except DeviceOperationError as exc:
         result = {'error': exc.message, 'code': exc.code, 'details': exc.details}
     except Exception as exc:
-        result = {'error': str(exc)}
+        # RequestHumanTakeover 等设备异常不带文字，只回空串会让调用方看不出失败原因。
+        result = {'error': str(exc) or type(exc).__name__}
     Path(result_path).write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')

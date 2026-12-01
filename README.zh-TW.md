@@ -201,7 +201,7 @@ MCP 沿用 WebUI 的密碼（`--key` / `config/deploy.yaml` 的 `Password`），
 | 日誌與觀測 | `azurpilot_get_logs` | 依游標、層級、關鍵字讀取有限日誌 |
 | 統計資料 | `azurpilot_get_statistics` | 讀取統計頁與概覽頁的指標、時間線與表格；涵蓋概覽資源、資源趨勢、大世界、委託、艦船經驗、掉落、科研、倉庫與資源流向 |
 | | `azurpilot_get_statistics_schema` | 統計欄位目錄：分類、指標鍵、單位、說明與篩選參數 |
-| | `azurpilot_observe_device` | 取得截圖與幀尺寸、方向、擷取時間等中繼資料 |
+| | `azurpilot_observe_device` | 取得截圖與幀尺寸、方向、擷取時間等中繼資料；`save=true` 另存無損 PNG 供開發取素材 |
 | 裝置控制 | `azurpilot_acquire_device_control` / `azurpilot_release_device_control` | 排程器停止後接管裝置，取得/釋放 `lease_id`（預設 30 分鐘，每次呼叫續期） |
 | | `azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` | 座標點擊、滑動、長按；需 `lease_id`，分別回報命令下發與畫面變化 |
 | | `azurpilot_input_text` / `azurpilot_press_key` | 輸入文字（不自動送出）與送出按鍵；需 `lease_id` |

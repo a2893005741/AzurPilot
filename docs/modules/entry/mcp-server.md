@@ -46,7 +46,7 @@ module/mcp/
 ├── registry.py                # 单一工具注册表：新名称、Schema、注解、旧名称映射
 ├── tools.py                   # Tools：统一校验、分发、操作去重与结构化结果
 ├── execution.py               # BoundedCalls 有限并发；设备子进程运行与超时回收
-├── device_worker.py           # 设备子进程入口：截图 / 重启模拟器 / 重启 ADB
+├── device_worker.py           # 设备子进程入口：截图（可另存无损 PNG）/ 输入控制 / 重启模拟器 / 重启 ADB
 └── lifecycle.py               # 独立模式 lifespan：State 初始化与退出清理
 module/runtime/mcp_auth.py     # 鉴权：凭据提取、常数时间比对、会话登记、日志脱敏
 ```
@@ -103,7 +103,7 @@ module/runtime/mcp_auth.py     # 鉴权：凭据提取、常数时间比对、�
 
 ### 设备子进程（run_device / device_worker）
 
-`azurpilot_observe_device`、坐标与输入类工具（`azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` / `azurpilot_input_text` / `azurpilot_press_key` / `azurpilot_adb_shell`）、`azurpilot_restart_emulator`、`azurpilot_restart_adb` 在 spawn 子进程中执行，结果经临时目录里的 JSON 文件回传。截图返回 `ImageContent`，同时给结构化观测元数据：`frame_id`、宽高、方向、UTC 采集时间、是否缓存帧和截图后端；输入类操作额外回传操作前后的帧差异（`frame_changed` / `frame_difference`），把「命令已下发」与「画面已变化」分开陈述。设计原因：设备库可能无限重试，只有进程级硬超时（join 后回收整棵进程树）能保证服务不被拖死；同时隔离 `ALAS_CONFIG_NAME` 等环境变量污染与重型导入。清理无法确认退出时抛 `DeviceCleanupError` 并禁用设备工具直到重启。
+`azurpilot_observe_device`、坐标与输入类工具（`azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` / `azurpilot_input_text` / `azurpilot_press_key` / `azurpilot_adb_shell`）、`azurpilot_restart_emulator`、`azurpilot_restart_adb` 在 spawn 子进程中执行，结果经临时目录里的 JSON 文件回传。截图返回 `ImageContent`，同时给结构化观测元数据：`frame_id`、宽高、方向、UTC 采集时间、是否缓存帧和截图后端；`save=true` 时另存一份 1280×720 无损 PNG 并回传 `saved_path`（回传的 JPEG 有损，不能用来裁模板）。WebUI 的 `preview.snapshot` 与 `dev_tools/device_shot.py` 复用同一个子进程入口；输入类操作额外回传操作前后的帧差异（`frame_changed` / `frame_difference`），把「命令已下发」与「画面已变化」分开陈述。设计原因：设备库可能无限重试，只有进程级硬超时（join 后回收整棵进程树）能保证服务不被拖死；同时隔离 `ALAS_CONFIG_NAME` 等环境变量污染与重型导入。清理无法确认退出时抛 `DeviceCleanupError` 并禁用设备工具直到重启。
 
 ### mcp_auth（module/runtime/mcp_auth.py）
 
@@ -125,7 +125,7 @@ module/runtime/mcp_auth.py     # 鉴权：凭据提取、常数时间比对、�
 | 日志 | `azurpilot_get_logs` | 按游标、级别、关键词读取有限日志 |
 | 统计数据 | `azurpilot_get_statistics` | 读取统计页与概览页数据：10 个分类，返回指标键、数值、单位、口径说明、时间线与表格 |
 | | `azurpilot_get_statistics_schema` | 统计字段目录：分类、指标键、时间线单位、表格列与筛选参数含义；不需要实例 |
-| 设备观测 | `azurpilot_observe_device` | 主动截图 + 帧元数据 |
+| 设备观测 | `azurpilot_observe_device` | 主动截图 + 帧元数据；`save=true`（可带 `name` 标签）另存无损 PNG 到 `screenshots/<实例>/` 并返回 `saved_path` |
 | 设备控制 | `azurpilot_acquire_device_control` / `azurpilot_release_device_control` | 调度器停止后接管设备，取得/释放 `lease_id`（默认 30 分钟，调用续期） |
 | | `azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` | 坐标点击、滑动、长按；需 `lease_id`，返回命令下发与画面变化两个事实 |
 | | `azurpilot_input_text` / `azurpilot_press_key` | 输入文本（不自动回车）、发送按键；需 `lease_id` |

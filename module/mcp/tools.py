@@ -465,12 +465,16 @@ class Tools:
                 key: raw[key] for key in ('frame_id', 'width', 'height', 'orientation',
                                           'captured_at', 'cached', 'backend')
             }, 'mime_type': 'image/jpeg'}
+            saved = ''
+            if 'saved_path' in raw:
+                payload['saved_path'] = raw['saved_path']
+                saved = f"；无损 PNG 已保存到 {raw['saved_path']}"
             image = ImageContent(type='image', data=raw['image'], mimeType='image/jpeg')
             return ToolResult(
                 payload,
                 f"已采集 {arguments['instance']} 的 {payload['width']}×{payload['height']} 截图；"
                 f"frame_id={payload['frame_id']}，方向={payload['orientation']}，"
-                f"cached={payload['cached']}，backend={payload['backend']}",
+                f"cached={payload['cached']}，backend={payload['backend']}{saved}",
                 [image])
         if operation == 'restart_emulator':
             return ToolResult({'status': 'success', 'instance': arguments['instance'], 'restart_executed': True},

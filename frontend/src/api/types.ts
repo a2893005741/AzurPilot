@@ -81,7 +81,8 @@ export interface LogEntry { id: number; level: string; text: string }
 /** 一页日志：cursor 用于下次增量拉取。 */
 export interface Logs { instance: string; cursor: number; reset: boolean; entries: LogEntry[] }
 /** 一帧预览截图：image 为 dataURL，未截图时为 null。 */
-export interface Preview { instance: string; image: string | null; capturedAt: string | null }
+/** path 只在主动截图（preview.snapshot）时出现，是后端保存的无损 PNG 绝对路径。 */
+export interface Preview { instance: string; image: string | null; capturedAt: string | null; path?: string }
 interface Statistics { instance: string; resource: string; points: {time: string; value: number}[]; truncated: boolean }
 /**
  * 单个统计点位；source 标记该点的数据来源。
@@ -303,6 +304,7 @@ export interface Results {
   'tasks.runNow': Config
   'logs.get': Logs
   'preview.capture': Preview
+  'preview.snapshot': Preview
   'statistics.resources': Statistics
   'statistics.report': StatisticsReportWire
   'statistics.refreshLoot': {refreshed: boolean}

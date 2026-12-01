@@ -7,7 +7,7 @@ from typing import Any
 
 from mcp.types import Tool, ToolAnnotations
 
-from module.mcp.device_contract import KEYCODES, MAX_COORDINATE, MAX_SHELL_ARGUMENTS
+from module.mcp.device_contract import KEYCODES, MAX_COORDINATE, MAX_SHELL_ARGUMENTS, SNAPSHOT_NAME_PATTERN
 
 
 INSTANCE = {"type": "string", "minLength": 1, "maxLength": 64}
@@ -498,14 +498,24 @@ TOOL_REGISTRY = (
         "需要查看设备画面时主动采集一张截图，返回帧标识、尺寸、方向、采集时间、缓存标记和后端。"
         "截图只证明采集成功，不证明任何后续操作或任务完成。"
         "返回的 frame_id 是坐标操作的唯一参照：把它传给 click/swipe/long_press，"
-        "服务端会在尺寸或方向变化时拒绝继续使用失效观测。",
-        input_schema({"instance": INSTANCE}, ["instance"]),
+        "服务端会在尺寸或方向变化时拒绝继续使用失效观测。"
+        "开发新功能需要模板或 OCR 素材时传 save=true，服务端另存一份 1280×720 无损 PNG 到 "
+        "screenshots/<实例>/ 并返回 saved_path；回传的预览图是有损 JPEG，不要用它裁模板。"
+        "截图不要求接管设备，实例空闲或运行中都可调用。",
+        input_schema({
+            "instance": INSTANCE,
+            "save": {"type": "boolean", "default": False,
+                     "description": "是否在服务端另存无损 PNG，默认 false"},
+            "name": {"type": "string", "pattern": SNAPSHOT_NAME_PATTERN,
+                     "description": "save=true 时的文件名标签，如 main_page；只能用 ASCII 字母数字、_ 与 -"},
+        }, ["instance"]),
         output_schema({
             "instance": INSTANCE, "frame_id": {"type": "string"},
             "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1},
             "orientation": {"type": "string", "enum": ["portrait", "landscape"]},
             "captured_at": {"type": "string"}, "cached": {"type": "boolean"},
             "backend": {"type": "string"}, "mime_type": {"type": "string", "enum": ["image/jpeg"]},
+            "saved_path": {"type": "string"},
         }),
         readonly=True, idempotent=True, device_operation="get_screenshot",
     ),

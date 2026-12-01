@@ -372,6 +372,7 @@ lifespan 关闭（顺序有讲究，测试固化）：
 - META 的 `OneHitMode → AssistRequestLimit` 在只读合并时复用核心纯转换函数，旧 `true/false` 显示为 `0/-1`，已有新值优先。读取不改磁盘；用户之后保存新字段时才由配置事务落盘。求援断点 `AssistRequestState` 隐藏且不可通过 API 编辑。
 - **实例名规则与上游一致**：`config/` 下除 `template` 外任何含 `Alas` 段的 `*.json` 都算实例；收紧 `validate_name` 会让上游认可的名字在 WebUI 里消失。
 - **`preview.capture` 与 `preview` topic 都只读 hub**：任何「顺手截一张」的改动都会让浏览器流量变成设备负载，破坏 7×24 运行假设。
+- **主动截图只走 `preview.snapshot`**：它是用户点击「截取画面」才发起的写方法（`mutates=True`，DEMO 下拒绝），在 MCP 设备子进程里截图并另存无损 PNG 到 `screenshots/<实例>/`，结果再推入 hub。不要把它合并进 `preview.capture` 或订阅流程，也不要在前端轮询它。
 - **错误详情不回显输入**：`ValidationError` 的 details 只含 loc/type；新增错误分支时保持这一约定。
 - **关闭顺序不能颠倒**：MCP 在途操作引用共享运行时，必须先 `tools.close()` 再 clearup，否则会留下孤儿 worker（有测试固化顺序）。
 

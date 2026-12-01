@@ -116,6 +116,7 @@ class Router:
             'opsi.simulator.stop': Method(p.InstanceParams, lambda x: self.opsi_simulator.stop(x.instance), True),
             'opsi.simulator.figure': Method(p.InstanceParams, lambda x: self.opsi_simulator.figure(x.instance), data_channel=True),
             'preview.capture': Method(p.InstanceParams, lambda x: runtime.capture(x.instance), data_channel=True),
+            'preview.snapshot': Method(p.SnapshotParams, lambda x: runtime.snapshot(x.instance, x.name), True),
             'statistics.refreshLoot': Method(p.InstanceParams, self.refresh_loot, True),
             'statistics.report': Method(p.StatisticsReportParams, self.statistics_report, data_channel=True),
             'statistics.resourceFlows': Method(p.ResourceFlowsParams, self.resource_flows, data_channel=True),

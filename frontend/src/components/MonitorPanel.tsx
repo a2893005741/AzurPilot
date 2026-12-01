@@ -3,7 +3,7 @@
  */
 
 import { memo, useEffect, useState } from 'react'
-import { Download, Image, Terminal } from 'lucide-react'
+import { Camera, Download, Image, Terminal } from 'lucide-react'
 import { api } from '../api/client'
 import type { LogEntry, Preview } from '../api/types'
 import { useApp } from '../app/context'
@@ -90,7 +90,23 @@ export const MonitorPanel = memo(function MonitorPanel({instance}: {instance: st
   const [view, setView] = useState('logs')
   const [frame, setFrame] = useState<Preview>()
   const [entries, setEntries] = useState<LogEntry[]>([])
-  const {setPreviewEnabled, ui} = useApp()
+  const [capturing, setCapturing] = useState(false)
+  const {notify, setPreviewEnabled, ui} = useApp()
+
+  /** 主动截图：不依赖任务运行，后端另存无损 PNG，供开发模板与 OCR 素材。 */
+  async function snapshot() {
+    setCapturing(true)
+    try {
+      const result = await api.request('preview.snapshot', {instance})
+      setFrame(result)
+      if (result.path) notify(ui('monitor.snapshotSaved', {path: result.path}))
+    } catch (error) {
+      notify((error as Error).message, true)
+    } finally {
+      setCapturing(false)
+    }
+  }
+
   useEffect(() => {
     setPreviewEnabled(view === 'preview')
     return () => setPreviewEnabled(false)
@@ -103,6 +119,7 @@ export const MonitorPanel = memo(function MonitorPanel({instance}: {instance: st
       {value: 'logs', label: <><Terminal size={15}/>{ui('monitor.logs')}</>},
       {value: 'preview', label: <><Image size={15}/>{ui('monitor.preview')}</>},
     ]}/>
+    {view === 'preview' && <button type="button" className="text-button" disabled={capturing} onClick={() => void snapshot()}><Camera size={14}/>{ui(capturing ? 'monitor.snapshotting' : 'monitor.snapshot')}</button>}
     {view === 'preview' && frame?.image && <a className="text-button" href={frame.image} download={`${instance}-screenshot.jpg`}><Download size={14}/>{ui('monitor.saveScreenshot')}</a>}
   </div>
     <div className="monitor-view" hidden={view !== 'logs'}><LogPanel key={instance} active={view === 'logs'} onEntries={setEntries}/></div>

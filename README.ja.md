@@ -201,7 +201,7 @@ URL しか指定できずリクエストヘッダーを設定できないクラ�
 | ログと観測 | `azurpilot_get_logs` | カーソル・レベル・キーワードで限定件数のログを取得 |
 | 統計 | `azurpilot_get_statistics` | 統計ページと概要ページの指標・時系列・表を取得（概要資源、資源推移、セイレーン作戦、委託、艦船経験値、ドロップ、研究、倉庫、資源フロー） |
 | | `azurpilot_get_statistics_schema` | 統計フィールド目録：分類、指標キー、単位、説明、絞り込み条件 |
-| | `azurpilot_observe_device` | スクリーンショットとフレームのサイズ・向き・取得時刻を取得 |
+| | `azurpilot_observe_device` | スクリーンショットとフレームのサイズ・向き・取得時刻を取得。`save=true` で開発用の可逆 PNG も保存 |
 | デバイス制御 | `azurpilot_acquire_device_control` / `azurpilot_release_device_control` | スケジューラ停止後にデバイスを引き継ぎ、`lease_id` を取得/解放（既定 30 分、呼び出しごとに延長） |
 | | `azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` | 座標タップ・スワイプ・長押し。`lease_id` が必要で、コマンド送信と画面変化を別々に返す |
 | | `azurpilot_input_text` / `azurpilot_press_key` | テキスト入力（自動確定なし）とキー送信。`lease_id` が必要 |

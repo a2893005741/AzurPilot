@@ -6,6 +6,7 @@
 
 from typing import Any, Literal
 
+from module.mcp.device_contract import SNAPSHOT_NAME_PATTERN
 from module.scheduler.models import Mode, ProgramDocument
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
@@ -127,6 +128,11 @@ class BackgroundGalleryRemoveParams(Params):
 class InstanceParams(Params):
     """单实例操作通用入参模型。"""
     instance: StrictStr = Field(min_length=1, max_length=64)
+
+
+class SnapshotParams(InstanceParams):
+    """主动截图：name 为可选的文件名标签，规则与 MCP 截图标签一致。"""
+    name: StrictStr = Field(default='', pattern=SNAPSHOT_NAME_PATTERN)
 
 
 class ErrorsListParams(InstanceParams):

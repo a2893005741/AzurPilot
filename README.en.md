@@ -201,7 +201,7 @@ The default endpoint exposes 25 `azurpilot_` tools; legacy names are available o
 | Logs & Observation | `azurpilot_get_logs` | Read bounded logs by cursor, level and keyword |
 | Statistics | `azurpilot_get_statistics` | Read metrics, timelines and tables from the statistics and overview pages: overview resources, resource trends, Operation Siren, commissions, ship EXP, drops, research, storage and resource flows |
 | | `azurpilot_get_statistics_schema` | Statistics field catalog: categories, metric keys, units, meanings and filters |
-| | `azurpilot_observe_device` | Capture a screenshot with frame size, orientation and timestamp |
+| | `azurpilot_observe_device` | Capture a screenshot with frame size, orientation and timestamp; `save=true` also stores a lossless PNG for development |
 | Device Control | `azurpilot_acquire_device_control` / `azurpilot_release_device_control` | Take over the device after stopping the scheduler; acquire/release `lease_id` (30 min TTL, renewed per call) |
 | | `azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` | Coordinate tap, swipe, long press; requires `lease_id`; reports dispatch and screen change separately |
 | | `azurpilot_input_text` / `azurpilot_press_key` | Type text (no implicit Enter) or send a key event; requires `lease_id` |

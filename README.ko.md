@@ -201,7 +201,7 @@ URL만 입력할 수 있고 요청 헤더를 설정할 수 없는 클라이언�
 | 로그 및 관찰 | `azurpilot_get_logs` | 커서·레벨·키워드로 제한된 로그 조회 |
 | 통계 | `azurpilot_get_statistics` | 통계 및 개요 페이지의 지표·시계열·표 조회(개요 자원, 자원 추세, 세이렌 작전, 의뢰, 함선 경험치, 드롭, 연구, 창고, 자원 흐름) |
 | | `azurpilot_get_statistics_schema` | 통계 필드 목록: 분류, 지표 키, 단위, 설명, 필터 |
-| | `azurpilot_observe_device` | 스크린샷과 프레임 크기·방향·캡처 시각 조회 |
+| | `azurpilot_observe_device` | 스크린샷과 프레임 크기·방향·캡처 시각 조회. `save=true`면 개발용 무손실 PNG도 저장 |
 | 기기 제어 | `azurpilot_acquire_device_control` / `azurpilot_release_device_control` | 스케줄러 중지 후 기기를 인계받고 `lease_id` 획득/해제 (기본 30분, 호출마다 갱신) |
 | | `azurpilot_click` / `azurpilot_swipe` / `azurpilot_long_press` | 좌표 탭, 스와이프, 길게 누르기. `lease_id` 필요, 명령 전송과 화면 변화를 따로 반환 |
 | | `azurpilot_input_text` / `azurpilot_press_key` | 텍스트 입력(자동 확인 없음)과 키 전송. `lease_id` 필요 |

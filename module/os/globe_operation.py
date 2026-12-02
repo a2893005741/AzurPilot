@@ -261,10 +261,11 @@ class GlobeOperation(ActionPointHandler):
         return [select for select in ZONE_SELECT if self._zone_select_appear(select) is not None]
 
     def _zone_select_variants(self, select):
-        variants = [select]
+        # 8bca8d9a1 已把国际服底图换成粗体，底图在当前画面也能到 0.97；粗体图取自实机画面、
+        # 位置精确，排在前面才能确定返回它，底图只作兜底。
         if server.server == 'en' and select in ZONE_SELECT_EN_BOLD:
-            variants.append(ZONE_SELECT_EN_BOLD[select])
-        return variants
+            return [ZONE_SELECT_EN_BOLD[select], select]
+        return [select]
 
     def _zone_select_appear(self, select, interval=0):
         """

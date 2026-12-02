@@ -52,6 +52,8 @@ class IslandFarmLockedPostTests(unittest.TestCase):
         farm.to_plant_lists = {'farm': [], 'orchard': [], 'nursery': ['lavender']}
         farm.config = Mock()
         farm.decided_lists = Mock(side_effect=lambda *args: args[1] != 'ISLAND_NURSERY_POST2')
+        # 默认作物的季节校验依赖 __init__ 里的 INVENTORY_CONFIG，与锁定岗位无关，直接打桩。
+        farm._resolve_default_crop = Mock(side_effect=lambda category: farm.plant_config[category]['default_crop'])
         farm._plant_idle_posts = Mock()
 
         farm.run()

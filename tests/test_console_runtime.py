@@ -284,7 +284,9 @@ class StatisticsTests(unittest.TestCase):
                 patch('module.statistics.opsi_month.cl1_db', database), \
                 patch('module.statistics.commission_income_stats.cl1_db', database):
             action = report(configs, 'pilot', 'action', '2026-09', 7, 'month')
-            self.assertEqual(5, len(action['series']))
+            # 第 6 条 META 点数曲线由 f7b37d339 加入；按键断言，曲线增减时直接看出差异。
+            self.assertEqual(['ap', 'asset', 'distance', 'yellow_coins', 'purple_coins', 'meta_pt'],
+                             [series['key'] for series in action['series']])
             self.assertEqual(0, action['series'][0]['points'][0]['v'])
             self.assertEqual(wallclock_micros(datetime(2026, 9, 2, 13, 0, 0)), action['series'][3]['points'][0]['t'])
             income = report(configs, 'pilot', 'commission', '2026-09', 7, 'month')

@@ -7,16 +7,46 @@
 筛选和排序要执行的关卡。执行进度通过 EventDaily_LastStage 持久化，
 支持跨任务会话的断点续刷。
 
-配置路径: EventDaily.StageFilter (关卡过滤器)
+配置路径: EventDaily.StagePreset (关卡预设：过滤器／全部普通／全部困难／全部普通+困难)、
+EventDaily.StageFilter (关卡预设为过滤器时使用)
 """
 
 import os
+import re
 
 from module.config.config import TaskEnd
 from module.config.utils import get_server_last_update
 from module.event.base import STAGE_FILTER, EventBase, EventStage
 from module.exception import ScriptEnd, RequestHumanTakeover
 from module.logger import logger
+
+# 与 CampaignUI.campaign_get_mode_names() 的普通／困难划分一致：
+# A/B、T 为普通，C/D、HT 为困难；SP、EX 等不参与预设。
+PRESET_STAGE = re.compile(r'^(?P<chapter>[abcd]|t|ht)(?P<index>\d+)$')
+HARD_CHAPTERS = ('c', 'd', 'ht')
+
+
+def select_preset_stages(stages, preset):
+    """按关卡预设从活动目录的地图中选出普通、困难或全部关卡。
+
+    Args:
+        stages (list[str]): 活动目录中的关卡名，如 a1、ht3、sp。
+        preset (str): 'normal'、'hard' 或 'normal_hard'。
+
+    Returns:
+        list[str]: 先普通后困难、按章节和序号排列的关卡。
+    """
+    selected = []
+    for stage in stages:
+        match = PRESET_STAGE.match(stage)
+        if not match:
+            continue
+        hard = match['chapter'] in HARD_CHAPTERS
+        if preset == 'normal' and hard or preset == 'hard' and not hard:
+            continue
+        # T 与 HT 以去掉 h 后的章节名排序，保证 t1 与 ht1 同列。
+        selected.append((hard, match['chapter'].lstrip('h'), int(match['index']), stage))
+    return [stage for *_, stage in sorted(selected)]
 
 
 class CampaignABCD(EventBase):
@@ -40,10 +70,15 @@ class CampaignABCD(EventBase):
         stages = [EventStage(file) for file in os.listdir(f'./campaign/{self.config.Campaign_Event}')]
         stages = self.convert_stages(stages)
         logger.attr('关卡', [str(stage) for stage in stages])
-        logger.attr('关卡过滤器', self.config.EventDaily_StageFilter)
-        STAGE_FILTER.load(self.config.EventDaily_StageFilter)
-        self.convert_stages(STAGE_FILTER)
-        stages = [str(stage) for stage in STAGE_FILTER.apply(stages)]
+        preset = self.config.EventDaily_StagePreset
+        if preset == 'custom':
+            logger.attr('关卡过滤器', self.config.EventDaily_StageFilter)
+            STAGE_FILTER.load(self.config.EventDaily_StageFilter)
+            self.convert_stages(STAGE_FILTER)
+            stages = [str(stage) for stage in STAGE_FILTER.apply(stages)]
+        else:
+            logger.attr('关卡预设', preset)
+            stages = select_preset_stages([str(stage) for stage in stages], preset)
         logger.attr('过滤排序', ' > '.join(stages))
 
         # 过滤后无可用关卡，禁用调度器并停止任务

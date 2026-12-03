@@ -1018,6 +1018,10 @@ TaskBalancer:
     value: Main
     option: [Main, Main2, Main3, GemsFarming, ThreeOilLowCost]
 EventDaily:
+  StagePreset:
+    # custom 按下方过滤器；其余按活动目录中的地图选择普通（A/B/T）、困难（C/D/HT）关卡。
+    value: custom
+    option: [custom, normal, hard, normal_hard]
   StageFilter: |-
     A1 > A2 > A3
   LastStage:

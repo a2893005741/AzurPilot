@@ -2500,6 +2500,14 @@
       "name": "Event daily",
       "help": ""
     },
+    "StagePreset": {
+      "name": "Event Daily Stages",
+      "help": "Filter: use the Event daily filter below.\nOther options pick stages from the current event maps: Normal is A, B, T; Hard is C, D, HT; SP is excluded.\nIf the event has no hard stages, \"All Hard\" disables this task.",
+      "custom": "Use filter",
+      "normal": "All Normal",
+      "hard": "All Hard",
+      "normal_hard": "All Normal + Hard"
+    },
     "StageFilter": {
       "name": "Event daily filter",
       "help": "Sortie in filter order"

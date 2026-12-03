@@ -1783,6 +1783,7 @@
       "Sensitive": false
     },
     "EventDaily": {
+      "StagePreset": "custom",
       "StageFilter": "A1 > A2 > A3",
       "LastStage": 0
     },
@@ -1878,6 +1879,7 @@
       "Sensitive": false
     },
     "EventDaily": {
+      "StagePreset": "custom",
       "StageFilter": "B1 > B2 > B3",
       "LastStage": 0
     },
@@ -1973,6 +1975,7 @@
       "Sensitive": false
     },
     "EventDaily": {
+      "StagePreset": "custom",
       "StageFilter": "C1 > C2 > C3",
       "LastStage": 0
     },
@@ -2068,6 +2071,7 @@
       "Sensitive": false
     },
     "EventDaily": {
+      "StagePreset": "custom",
       "StageFilter": "D1 > D2 > D3",
       "LastStage": 0
     },

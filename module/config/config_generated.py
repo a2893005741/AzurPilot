@@ -465,6 +465,7 @@ class GeneratedConfig:
     TaskBalancer_TaskCall = 'Main'  # Main, Main2, Main3, GemsFarming, ThreeOilLowCost
 
     # 配置组 `EventDaily`
+    EventDaily_StagePreset = 'custom'  # custom, normal, hard, normal_hard
     EventDaily_StageFilter = 'A1 > A2 > A3'
     EventDaily_LastStage = 0
 

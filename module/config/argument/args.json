@@ -10066,6 +10066,16 @@
       }
     },
     "EventDaily": {
+      "StagePreset": {
+        "type": "select",
+        "value": "custom",
+        "option": [
+          "custom",
+          "normal",
+          "hard",
+          "normal_hard"
+        ]
+      },
       "StageFilter": {
         "type": "textarea",
         "value": "A1 > A2 > A3"
@@ -10615,6 +10625,16 @@
       }
     },
     "EventDaily": {
+      "StagePreset": {
+        "type": "select",
+        "value": "custom",
+        "option": [
+          "custom",
+          "normal",
+          "hard",
+          "normal_hard"
+        ]
+      },
       "StageFilter": {
         "type": "textarea",
         "value": "B1 > B2 > B3"
@@ -11164,6 +11184,16 @@
       }
     },
     "EventDaily": {
+      "StagePreset": {
+        "type": "select",
+        "value": "custom",
+        "option": [
+          "custom",
+          "normal",
+          "hard",
+          "normal_hard"
+        ]
+      },
       "StageFilter": {
         "type": "textarea",
         "value": "C1 > C2 > C3"
@@ -11713,6 +11743,16 @@
       }
     },
     "EventDaily": {
+      "StagePreset": {
+        "type": "select",
+        "value": "custom",
+        "option": [
+          "custom",
+          "normal",
+          "hard",
+          "normal_hard"
+        ]
+      },
       "StageFilter": {
         "type": "textarea",
         "value": "D1 > D2 > D3"

@@ -2454,6 +2454,13 @@
       "name": "Unified Event",
       "help": "When set, Event Map-1/2/3, Daily Map A-D and Daily Map SP all switch to this event; Urgent Commission, 3-Oil Low Cost and Operation Handover Contract also follow while they are farming an event.\nChanging the event of a single task resets this to \"Per task\".\nSwitch the in-game rerun first, then choose the same event here.",
       "manual": "Per task",
+      "event_20240815_cn": "Windborne Steel Wings Rerun",
+      "event_20240912_cn": "Ode of Everblooming Crimson Rerun",
+      "event_20241219_cn": "Substellar Crepuscule Rerun",
+      "event_20250227_cn": "Paradiso of Shackled Light Rerun",
+      "event_20250520_cn": "A Rose on the High Tower Rerun",
+      "event_20250814_cn": "Secrets of the Abyss Rerun",
+      "event_20250912_cn": "A Dance for Amahara Above Rerun",
       "event_20261022_cn": "Tempesta and the Corridor of Fog"
     },
     "PtLimit": {

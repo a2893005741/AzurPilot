@@ -94,11 +94,17 @@ class WindFogCorridorTests(unittest.TestCase):
                 self.assertGreater(frame.size, 0)
 
     def test_registered_event_uses_shared_directory_for_all_four_servers(self):
-        args = json.loads((ROOT / 'module/config/argument/args.json').read_text(encoding='utf-8'))
-        for task in ('Event', 'Event2', 'Event3', 'Event4', 'Event5', 'EventA', 'EventB', 'EventC', 'EventD', 'EventSp'):
-            for server in ('cn', 'en', 'jp', 'tw'):
-                with self.subTest(task=task, server=server):
-                    self.assertEqual(args[task]['Campaign']['Event'][f'option_{server}'], [EVENT])
+        # 核对活动登记表而不是当前活动选项：后续活动上线后选项会被替换，
+        # 但四个服务器都应登记在同一目录下。
+        readme = (ROOT / 'campaign' / 'Readme.md').read_text(encoding='utf-8')
+        registered = {}
+        for line in readme.splitlines():
+            cells = [cell.strip() for cell in line.strip('| ').split('|')]
+            if len(cells) == 7 and cells[1] == EVENT.replace('_', ' '):
+                for server, name in zip(('cn', 'en', 'jp', 'tw'), cells[3:]):
+                    if name != '-':
+                        registered[server] = name
+        self.assertEqual(set(registered), {'cn', 'en', 'jp', 'tw'})
 
     def test_expired_event_resets_missing_stage_but_preserves_valid_stage(self):
         args = json.loads((ROOT / 'module/config/argument/args.json').read_text(encoding='utf-8'))

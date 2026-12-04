@@ -61,6 +61,8 @@ test('统一活动切换全部活动任务，关卡可下拉选择或手动填�
 
   await page.setViewportSize({width: 390, height: 844})
   await reread(page, 'Event')
+  // 窄屏默认折叠参数分组，先展开关卡所在的分组。
+  await page.locator('#group-Campaign .group-collapse-toggle').click()
   const row = page.locator('[id="Event.Campaign.Name"]').locator('xpath=ancestor::div[contains(@class,"field-row")]')
   await row.scrollIntoViewIfNeeded()
   await row.screenshot({path: 'test-results/event-switch-stage-mobile.png'})

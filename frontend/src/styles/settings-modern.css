@@ -174,6 +174,15 @@
 .settings-page .config-group > .panel-heading {padding: 16px 18px 10px}
 .task-config-page.task-config-modern .config-group > .panel-heading h2,
 .settings-page .config-group > .panel-heading h2 {font-size: 15px; font-weight: 600; letter-spacing: .1px}
+/* 参数分组卡折叠：整条标题就是开关按钮，收起后只留标题行，上下留白对称 */
+.config-group > .group-collapse-heading > div,
+.config-group > .group-collapse-heading h2 {flex: 1; min-width: 0}
+.group-collapse-toggle {display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer}
+.group-collapse-toggle:disabled {cursor: default}
+.group-collapse-toggle:disabled .group-collapse-chevron {visibility: hidden}
+.group-collapse-chevron {flex-shrink: 0; color: var(--muted); transition: transform .2s ease}
+.config-group.is-collapsed .group-collapse-chevron {transform: rotate(-90deg)}
+.task-config-page.task-config-modern .config-group.is-collapsed > .panel-heading {padding-bottom: 16px}
 /* 配置管理页实例卡（.config-card）：modern 把 .config-group 的 padding 压成了 0（旧行自带头部/行内边距），
    这张卡改为整体分区（头部/元信息/任务/动作条），容器要按双类抬优先级补回呼吸内边距；
    网格间距由 .config-grid 的 gap 负责，基底的 margin-bottom 归零防双倍间距 */

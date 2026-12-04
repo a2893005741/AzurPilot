@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ListTree, PanelLeft, PanelRight, Play, RotateCcw, Search, Settings2, Terminal, X } from 'lucide-react'
+import { ChevronDown, ListTree, PanelLeft, PanelRight, Play, RotateCcw, Search, Settings2, Terminal, X } from 'lucide-react'
 import { api } from '../api/client'
 import type { Config } from '../api/types'
 import { useApp, useConnection } from '../app/context'
@@ -13,6 +13,7 @@ import { usePageRead } from '../app/usePageRead'
 import { htmlToPlainText } from '../app/htmlText'
 import { getLayout, subscribeLayout } from '../app/layout'
 import { readRailVisible, subscribeRailVisible } from '../app/railPrefs'
+import { readGroupCollapse, subscribeGroupCollapse } from '../app/groupCollapsePrefs'
 import { readSchedulerPosition, subscribeSchedulerPosition } from '../app/schedulerPositionPrefs'
 import { smoothScrollToElement } from '../app/scroll'
 import { clearSearchTarget, peekSearchTarget, subscribeSearchTarget } from '../app/searchTarget'
@@ -125,6 +126,13 @@ export function TaskConfig() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmRun, setConfirmRun] = useState(false)
+  // 分组卡折叠：未手动切换过的分组跟随界面设置的默认值，手动切换按「任务.分组」记在本页会话里。
+  const collapseMode = useSyncExternalStore(subscribeGroupCollapse, readGroupCollapse, readGroupCollapse)
+  const defaultCollapsed = collapseMode === 'always' || (collapseMode === 'mobile' && !desktop)
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({})
+  const expandGroup = useCallback((group: string) => setGroupOpen(current => (
+    current[`${task}.${group}`] ? current : {...current, [`${task}.${group}`]: true}
+  )), [task])
 
   const queue = editor(`config:${instance}`)
   const {edits, storageError} = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot)
@@ -192,6 +200,8 @@ export function TaskConfig() {
       const segments = path.split('.')
       const isCard = segments.length <= 2
       const elementId = isCard ? `group-${segments[1]}` : path
+      // 折叠的分组不渲染配置项，先展开目标分组再等字段出现。
+      if (segments[1]) expandGroup(segments[1])
       find = window.setInterval(() => {
         const field = document.getElementById(elementId)
         attempts += 1
@@ -218,7 +228,7 @@ export function TaskConfig() {
       unsubscribe()
       if (find) window.clearInterval(find)
     }
-  }, [config, task])
+  }, [config, task, expandGroup])
 
   if (task === 'FleetInfo') return <FleetInfoPage key={instance}/>
   if (!config) return <LoadBoundary ready={false} error={configError} retry={reload}/>
@@ -232,10 +242,18 @@ export function TaskConfig() {
     </Modal>
   )
 
-  const groupCards = <>{visibleGroups.map(({group, visible}) => (
-    <Panel compact key={group} id={'group-' + group}>
-      <PanelHeading title={t(group + '._info.name')} icon={<span className="group-indicator"/>}/>
-      {visible.map(([arg, definition]) => {
+  const groupCards = <>{visibleGroups.map(({group, visible}) => {
+    // 搜索时全部展开，命中项不会藏在收起的分组里。
+    const collapsed = !search && !(groupOpen[`${task}.${group}`] ?? !defaultCollapsed)
+    return <Panel compact key={group} id={'group-' + group} className={collapsed ? 'is-collapsed' : ''}>
+      <PanelHeading className="group-collapse-heading" icon={<span className="group-indicator"/>} title={
+        <button type="button" className="group-collapse-toggle" aria-expanded={!collapsed} aria-controls={'group-' + group} disabled={Boolean(search)}
+          onClick={() => setGroupOpen(current => ({...current, [`${task}.${group}`]: collapsed}))}>
+          <span>{t(group + '._info.name')}</span>
+          <ChevronDown size={16} className="group-collapse-chevron" aria-hidden="true"/>
+        </button>
+      }/>
+      {!collapsed && visible.map(([arg, definition]) => {
         const path = `${task}.${group}.${arg}`
         const field = {...definition, option: config.options?.[path] ?? definition.option}
         const edit = edits[path]
@@ -317,7 +335,7 @@ export function TaskConfig() {
         )
       })}
     </Panel>
-  ))}
+  })}
   {search && !visibleGroups.length && <Empty icon={<Search size={26} />} title={ui('task.noConfigFound')}>{ui('task.tryOtherKeyword')}</Empty>}
   </>
 
@@ -362,6 +380,7 @@ export function TaskConfig() {
         href={`#group-${group}`}
         onClick={event => {
           event.preventDefault()
+          expandGroup(group)
           const target = document.getElementById(`group-${group}`)
           if (target) smoothScrollToElement(target)
         }}

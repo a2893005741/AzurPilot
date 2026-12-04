@@ -17,6 +17,8 @@ async function expectHorizontallyVisible(control: Locator) {
 }
 
 test('task configuration menu fits the viewport and scrolls to its last task', async ({page}) => {
+  // 这条只验证跳转菜单；窄屏默认折叠分组会藏起用来确认页面就绪的字段。
+  await page.addInitScript(() => localStorage.setItem('azurpilot.group-collapse', 'never'))
   await page.emulateMedia({reducedMotion: 'reduce'})
   const trigger = page.getByRole('button', {name: '跳转到任务', exact: true})
   const menu = page.getByRole('menu', {name: '跳转到任务', exact: true})
@@ -44,6 +46,32 @@ test('task configuration menu fits the viewport and scrolls to its last task', a
   await menu.getByRole('menuitemradio', {name: '系统设置', exact: true}).click()
   await expect(page).toHaveURL(/\/task\/Alas$/)
   await expect(menu).toHaveCount(0)
+})
+
+test('task setting groups start collapsed on mobile and follow the interface preference', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto('/#/i/testpilot/task/Guild')
+  const toggle = page.locator('#group-GuildOperation .group-collapse-toggle')
+  const threshold = page.locator('[id="Guild.GuildOperation.JoinThreshold"]')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(threshold).toHaveCount(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(threshold).toBeVisible()
+  await toggle.click()
+  await expect(threshold).toHaveCount(0)
+
+  // 搜索时全部展开，命中项不会藏在收起的分组里。
+  await page.getByRole('textbox', {name: '搜索配置项', exact: true}).fill('JoinThreshold')
+  await expect(threshold).toBeVisible()
+  await expectContentFits(page)
+
+  await page.goto('/#/interface')
+  await page.locator('#ui-group-collapse').click()
+  await page.getByRole('option', {name: '始终展开', exact: true}).click()
+  await page.goto('/#/i/testpilot/task/Guild')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(threshold).toBeVisible()
 })
 
 test('narrow view keeps navigation, fleet tabs and settings operable', async ({page}) => {

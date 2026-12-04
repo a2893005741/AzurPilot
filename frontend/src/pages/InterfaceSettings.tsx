@@ -14,6 +14,7 @@ import { ThemePreferences } from '../components/ThemePreferences'
 import { BackgroundPreferences } from '../components/BackgroundPreferences'
 import { readSchedulerPosition, setSchedulerPosition, subscribeSchedulerPosition } from '../app/schedulerPositionPrefs'
 import { readRailVisible, setRailVisible, subscribeRailVisible } from '../app/railPrefs'
+import { readGroupCollapse, setGroupCollapse, subscribeGroupCollapse } from '../app/groupCollapsePrefs'
 
 /** 设置分组卡：标题占面板首行，正文由调用方给出的 `.field-row` 组成。 */
 function SettingsGroup({title, children}: {title: string; children: React.ReactNode}) {
@@ -28,6 +29,7 @@ export function InterfaceSettings() {
   const {theme, setTheme, material, setMaterial, resolvedMode, language, setLanguage, ui} = useApp()
   const schedulerPosition = useSyncExternalStore(subscribeSchedulerPosition, readSchedulerPosition, readSchedulerPosition)
   const railVisibility = useSyncExternalStore(subscribeRailVisible, readRailVisible, readRailVisible)
+  const groupCollapse = useSyncExternalStore(subscribeGroupCollapse, readGroupCollapse, readGroupCollapse)
   const connection = useConnection()
   const minimal = theme === 'minimal'
 
@@ -94,6 +96,19 @@ export function InterfaceSettings() {
           </div>
           <div className="field-control">
             <Switch id="ui-rail-visible" label={ui('settings.showSchedulerRail')} checked={railVisibility === 'shown'} onChange={checked => setRailVisible(checked ? 'shown' : 'hidden')}/>
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field-label">
+            <label htmlFor="ui-group-collapse">{ui('settings.groupCollapse')}</label>
+            <p id="ui-group-collapse-help">{ui('settings.groupCollapseHelp')}</p>
+          </div>
+          <div className="field-control">
+            <Select id="ui-group-collapse" aria-describedby="ui-group-collapse-help" value={groupCollapse} onChange={event => setGroupCollapse(event.target.value as typeof groupCollapse)}>
+              <option value="mobile">{ui('settings.groupCollapseMobile')}</option>
+              <option value="always">{ui('settings.groupCollapseAlways')}</option>
+              <option value="never">{ui('settings.groupCollapseNever')}</option>
+            </Select>
           </div>
         </div>
       </SettingsGroup>

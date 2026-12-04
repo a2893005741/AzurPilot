@@ -33,7 +33,7 @@ import { AccountPanel } from '../components/AccountPanel'
 import { isFieldVisible } from './configVisibility'
 import { FleetInfoPage } from './FleetInfoPage'
 
-/** Match viewport rules, including the mobile stacked layout. */
+/** Match the desktop grid and drawer breakpoints. */
 function useFoldFlag(query: string): boolean {
   const subscribe = useCallback((listener: () => void) => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
@@ -116,8 +116,8 @@ export function TaskConfig() {
       if (opener?.isConnected && opener.getClientRects().length) opener.focus()
     }
   }, [popout])
-  // 右列现在同时承载目录与调度器，进页面就要拉一份总览数据。
-  const [railData, setRailData] = useInstanceOverview(instance, true)
+  // 手机端通过实例总览查看调度器，任务设置页不挂载调度器栏。
+  const [railData, setRailData] = useInstanceOverview(instance, desktop)
   // Task navigation revalidates the instance snapshot through usePageRead's loader lifecycle.
   const loadConfig = useCallback(() => api.request('config.get', {instance}), [instance, task])
   const {data: config, error: configError, reload, setData: setConfig} = usePageRead(instance, connection === 'ready' && task !== 'FleetInfo', loadConfig)
@@ -430,13 +430,13 @@ export function TaskConfig() {
         <div className="task-config-settings-inner" key={task}>{head}{groupsSection}{scorePanel}{toolPanel}</div>
       </div>
       {directory}
-      <div ref={railRef} id="task-config-rail" role={popout === 'rail' ? 'dialog' : undefined} aria-modal={popout === 'rail' || undefined} tabIndex={popout === 'rail' ? -1 : undefined} className="task-config-rail-slot" aria-label={ui('scheduler.rail')}>
+      {desktop && <div ref={railRef} id="task-config-rail" role={popout === 'rail' ? 'dialog' : undefined} aria-modal={popout === 'rail' || undefined} tabIndex={popout === 'rail' ? -1 : undefined} className="task-config-rail-slot" aria-label={ui('scheduler.rail')}>
         <div className="instance-page-rail-wrap">
           {rail}
           <ModernRailResizeHandle side={schedulerPosition}/>
           {popout === 'rail' && <button type="button" className="icon-button rail-pop-close rail-pop-close-rail" aria-label={ui('nav.close')} onClick={() => setPopout(null)}><X size={15}/></button>}
         </div>
-      </div>
+      </div>}
       {/* 窄屏折叠后的边缘浮标：唤出对应侧列的抽屉；手动隐藏调度器栏（界面设置）时不给浮标 */}
       {directoryFolded && <button type="button" className="rail-fold-chip rail-fold-chip-directory" aria-label={ui('task.groupNav')} title={ui('task.groupNav')} aria-haspopup="dialog" aria-controls="task-config-directory" aria-expanded={popout === 'directory'} onClick={event => {openerRef.current = event.currentTarget; setPopout(current => current === 'directory' ? null : 'directory')}}><ListTree size={16}/></button>}
       {railFolded && railVisibility === 'shown' && <button type="button" className={`rail-fold-chip rail-fold-chip-rail${schedulerPosition === 'left' ? ' chip-left' : ' chip-right'}`} aria-label={ui('scheduler.rail')} title={ui('scheduler.rail')} aria-haspopup="dialog" aria-controls="task-config-rail" aria-expanded={popout === 'rail'} onClick={event => {openerRef.current = event.currentTarget; setPopout(current => current === 'rail' ? null : 'rail')}}>{schedulerPosition === 'left' ? <PanelLeft size={16}/> : <PanelRight size={16}/>}</button>}

@@ -1568,6 +1568,30 @@ test('移动端放大布局无横向溢出，单栏导航可以收起', async ({
   await page.screenshot({path: 'test-results/mock-mobile.png', fullPage: true, animations: 'disabled'})
 })
 
+test('手机从调度器进入任务后不再显示调度器栏，桌面布局保持不变', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto('/#/i/demo-main/overview')
+
+  const task = page.locator('.instance-page-grid .rail-task-item[href$="/task/Commission"]')
+  await expect(task).toBeVisible()
+  await task.click()
+  await expect(page).toHaveURL(/\/task\/Commission$/)
+  await expect(page.locator('.task-config-directory .group-nav a').first()).toBeVisible()
+  await expect(page.locator('#task-config-rail')).toBeHidden()
+
+  await page.goBack()
+  await expect(task).toBeVisible()
+
+  await page.setViewportSize({width: 1440, height: 1100})
+  await task.click()
+  await expect(page.locator('#task-config-rail .rail-schedule')).toBeVisible()
+
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto('/#/i/demo-main/task/Event4')
+  await expect(page.locator('.task-config-directory .group-nav a').first()).toBeVisible()
+  await expect(page.locator('#task-config-rail')).toBeHidden()
+})
+
 test('直接进入实例总览、标签状态与任务搜索', async ({page}) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

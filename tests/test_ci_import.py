@@ -126,14 +126,15 @@ class TestRequiredRuntimeAssets(unittest.TestCase):
             self.assertEqual(image.size, (2570, 1694))
             image.verify()
 
-    def test_readme_mac_gui_image_is_packaged(self):
-        # README 图片已统一迁到 docs/images（上游 7eaf529ed），用例跟随 README 的引用路径。
-        asset = REPO_ROOT / "docs" / "images" / "macGUI.png"
-        self.assertTrue(asset.is_file(), f"缺少 README 引用的 macOS 界面图片：{asset}")
+    def test_readme_webui_preview_is_packaged(self):
+        relative = "docs/images/GUI.png"
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f'src="{relative}"', readme)
+        asset = REPO_ROOT / relative
+        self.assertTrue(asset.is_file(), f"缺少 README 引用的 WebUI 预览图片：{asset}")
 
         with Image.open(asset) as image:
             self.assertEqual(image.format, "PNG")
-            self.assertEqual(image.size, (2560, 1728))
             image.verify()
 
 

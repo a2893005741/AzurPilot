@@ -438,6 +438,7 @@ class ServiceTests(unittest.TestCase):
                             database.patch_cards([dict(id=card_id, review=True)], original['revision'])
                         scanner._scan_slots = [dict(ship('拉菲', level=110), group_type=10117)]
                         scanner._scan_metadata = dict(reached_bottom=True, physical_count=1)
+                    scanner._read_capacity = Mock(return_value=1)
                     scanner._scan_continuous = Mock(side_effect=collect)
                     if changed:
                         with self.assertRaises(MindCalculatorScanError) as error:

@@ -9,6 +9,8 @@ from unittest.mock import patch
 
 import module.logger as logging_module
 from module.mcp.tools import Tools
+from module.api.runtime_service import RuntimeService
+from module.runtime.process_manager import ProcessManager
 
 
 class InstanceLogPathTests(unittest.TestCase):
@@ -50,23 +52,23 @@ class InstanceLogPathTests(unittest.TestCase):
                 os.chdir(original)
 
     def test_missing_instance_log_never_uses_another_instance(self):
-        # MCP 日志改由运行时按实例读取（不再按文件路径回退），
-        # 缺少日志的实例只能拿到自己的空结果，不能借用其他实例的日志。
-        logs = {'alas': [{'id': 1, 'level': 'INFO', 'text': '默认实例私有日志'}]}
-        runtime = SimpleNamespace(calls=[])
-
-        def read_logs(instance, after=0):
-            runtime.calls.append(instance)
-            return {'cursor': 0, 'reset': False, 'entries': logs.get(instance, [])}
-
-        runtime.logs = read_logs
-        tools = Tools(configs=SimpleNamespace(), runtime=runtime)
-        missing = tools.tool_get_logs({'instance': 'account_b'}).payload
-        self.assertEqual(missing['instance'], 'account_b')
-        self.assertEqual(missing['entries'], [])
-        default = tools.tool_get_logs({'instance': 'alas'}).payload
-        self.assertEqual([entry['text'] for entry in default['entries']], ['默认实例私有日志'])
-        self.assertEqual(runtime.calls, ['account_b', 'alas'])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            default = logging_module.get_log_file_path('alas', root)
+            default.parent.mkdir()
+            default.write_text('默认实例私有日志', encoding='utf-8')
+            configs = SimpleNamespace(directory=root / 'config', path=lambda name: root / 'config' / f'{name}.json')
+            runtime = RuntimeService(configs)
+            tools = Tools(configs=configs, runtime=runtime)
+            with patch.object(ProcessManager, '_processes', {
+                'alas': SimpleNamespace(renderables=['默认实例私有日志']),
+            }):
+                missing = tools.tool_get_logs({'instance': 'account_b'}).payload
+                self.assertEqual(missing['entries'], [])
+                ProcessManager._processes['account_b'] = SimpleNamespace(renderables=['B 的日志'])
+                own = tools.tool_get_logs({'instance': 'account_b'}).payload
+                self.assertEqual([entry['text'] for entry in own['entries']], ['B 的日志'])
+                self.assertNotIn('默认实例私有日志', str(own))
 
 
     @contextmanager

@@ -18,7 +18,9 @@ from deploy.atomic import atomic_write
 from module.api.protocol import ApiError
 from module.combat.emotion_state import EmotionRecoveryState
 from module.config.shared_emotion import inherit_shared_emotion, sync_shared_emotion
-from module.config.config_updater import campaign_event_options, refresh_campaign_events, unified_event_options
+from module.config.config_updater import (
+    UNIFIED_EVENT_PATH, campaign_event_options, refresh_campaign_events, unified_event_options,
+)
 from module.config.fleet_legacy import LEGACY_PATHS
 from module.config.redirect_utils.utils import (
     fleet_training_interval_redirect, meta_assist_limit_redirect, sea_miles_interval_redirect,
@@ -39,7 +41,6 @@ NAME = re.compile(r'[A-Za-z0-9' + CJK + r'][A-Za-z0-9_. ' + CJK + r'\-]{0,63}\Z'
 # 名字里以点分段的基名与这些词相同时继续拦下：template 是模板，其余是 Windows 设备名。
 RESERVED = {TEMPLATE, 'deploy', 'backup', 'con', 'prn', 'aux', 'nul',
             *(f'com{i}' for i in range(1, 10)), *(f'lpt{i}' for i in range(1, 10))}
-UNIFIED_EVENT = 'EventGeneral.EventGeneral.UnifiedEvent'
 STAGE_FILE = re.compile(r'[a-z0-9_]+\Z')
 OPSI_EXPLORE_PROGRESS = {
     'OpsiExplore.OpsiExplore.ExploreProgress',
@@ -392,6 +393,13 @@ class ConfigService:
         self._stages = stages
         return stages
 
+    def _dynamic_options(self, data):
+        """汇总当前实例按服务器动态计算的下拉候选项。"""
+        events = campaign_event_options(data, self.args)
+        options = {f'{task}.Campaign.Event': candidates for task, candidates in events.items()}
+        options[UNIFIED_EVENT_PATH] = unified_event_options(events)
+        return options
+
     def get(self, name):
         """获取指定实例当前的配置数据与版本号。
 
@@ -404,10 +412,7 @@ class ConfigService:
         data, revision = self.read(name)
         # 内部身份不属于参数契约，编辑界面只接收参数组。
         data.pop('_stockInstance', None)
-        events = campaign_event_options(data, self.args)
-        options = {f'{task}.Campaign.Event': candidates for task, candidates in events.items()}
-        options[UNIFIED_EVENT] = unified_event_options(events)
-        return {'instance': name, 'revision': revision, 'values': data, 'options': options}
+        return {'instance': name, 'revision': revision, 'values': data, 'options': self._dynamic_options(data)}
 
     def export(self, name):
         """配置导出携带方案，排除调度运行变量和资源历史。"""
@@ -646,14 +651,26 @@ class ConfigService:
                 if change.path in OPSI_EXPLORE_PROGRESS:
                     self._reset_opsi_explore_progress(data, change.path)
                 edited_groups.setdefault((task, group), set()).add(arg)
+            if 'FleetInfo.FleetRotation.Rules' in seen:
+                from module.runtime.fleet_rotation import has_candidates, parse_rules, validate_fixed_candidates
+                fields = data.get('FleetInfo', {})
+                try:
+                    rules = parse_rules(fields['FleetRotation']['Rules'])
+                    if any(has_candidates(rule) for rule in rules.values()):
+                        result = fields.get('FleetInfo', {}).get('Result', {})
+                        if isinstance(result, str):
+                            result = json.loads(result or '{}')
+                        validate_fixed_candidates(rules, result)
+                except ValueError as exc:
+                    raise ApiError('INVALID_PARAMS', str(exc)) from exc
             # 同一批可能同时修改包名，必须以最终服务器校验显式选择的活动。
             events = campaign_event_options(data, self.args)
             for task, options in events.items():
                 if options and f'{task}.Campaign.Event' in seen and data[task]['Campaign']['Event'] not in options:
                     raise ApiError('INVALID_PARAMS', f'{task}.Campaign.Event: 请选择当前服务器的活动')
             unified = data.get('EventGeneral', {}).get('EventGeneral', {}).get('UnifiedEvent', 'manual')
-            if UNIFIED_EVENT in seen and unified not in unified_event_options(events):
-                raise ApiError('INVALID_PARAMS', f'{UNIFIED_EVENT}: 请选择当前服务器的活动')
+            if UNIFIED_EVENT_PATH in seen and unified not in unified_event_options(events):
+                raise ApiError('INVALID_PARAMS', f'{UNIFIED_EVENT_PATH}: 请选择当前服务器的活动')
             refresh_campaign_events(data, self.args)
             try:
                 inherit_shared_emotion(data, before, seen)
@@ -700,10 +717,8 @@ class ConfigService:
             if dry_run:
                 preview = copy.deepcopy(data)
                 preview.pop('_stockInstance', None)
-                events = campaign_event_options(preview, self.args)
-                options = {f'{task}.Campaign.Event': candidates for task, candidates in events.items()}
-                options[UNIFIED_EVENT] = unified_event_options(events)
-                return {'instance': name, 'revision': current, 'values': preview, 'options': options}
+                return {'instance': name, 'revision': current, 'values': preview,
+                        'options': self._dynamic_options(preview)}
             atomic_write(str(self.path(name)), json.dumps(data, ensure_ascii=False, indent=2))
             return self.get(name)
 
@@ -735,7 +750,8 @@ class ConfigService:
         from module.config.config_updater import EVENTS, GEMS_FARMINGS, OPERATION_HANDOVERS
         tasks = list(EVENTS)
         for task in GEMS_FARMINGS + OPERATION_HANDOVERS:
-            if data.get(task, {}).get('Campaign', {}).get('Event', 'campaign_main') != 'campaign_main':
+            selected = data.get(task, {}).get('Campaign', {}).get('Event', 'campaign_main')
+            if selected != 'campaign_main' and not str(selected).startswith('war_archives_'):
                 tasks.append(task)
         return tasks
 
@@ -751,7 +767,7 @@ class ConfigService:
         general = data.setdefault('EventGeneral', {}).setdefault('EventGeneral', {})
         unified = general.get('UnifiedEvent', 'manual')
         tasks = self._unified_event_tasks(data)
-        if UNIFIED_EVENT in paths:
+        if UNIFIED_EVENT_PATH in paths:
             if unified == 'manual':
                 return
             for task in tasks:

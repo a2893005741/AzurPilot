@@ -60,7 +60,6 @@
       "Commission",
       "Tactical",
       "Research",
-      "StorageStatistics",
       "Dorm",
       "Meowfficer",
       "Guild",
@@ -152,6 +151,7 @@
     "menu": "collapse",
     "page": "tool",
     "tasks": [
+      "StorageStatistics",
       "FleetScan",
       "DockScan",
       "Daemon",

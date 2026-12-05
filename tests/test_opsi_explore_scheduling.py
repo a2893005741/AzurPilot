@@ -222,6 +222,7 @@ class TestExploreSchedulingEnable(unittest.TestCase):
         explore.config = ExploreSchedulingConfig()
         explore.config.OS_EXPLORE_FILTER = '1'
         explore.config.OpsiExplore_LastZone = 0
+        explore.config.OpsiExplore_MeowfficerCleanupState = None
         with patch.object(
             explore,
             '_switch_to_smart_scheduling_after_zone',

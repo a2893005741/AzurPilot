@@ -77,6 +77,8 @@ WAR_ARCHIVES = ['WarArchives']
 COALITIONS = ['Coalition', 'CoalitionSp', 'CoalitionScuttle']
 MARITIME_ESCORTS = ['MaritimeEscort']
 HOSPITAL = ['Hospital', 'HospitalEvent']
+UNIFIED_EVENT_PATH = 'EventGeneral.EventGeneral.UnifiedEvent'
+UNIFIED_EVENT_TASKS = EVENTS + MIXED_CAMPAIGNS
 
 
 def campaign_event_options(data, args):
@@ -112,14 +114,15 @@ def refresh_campaign_events(data, args, is_template=False):
     """刷新已结束的活动，避免旧关卡名指向新活动中不存在的地图。"""
     options = campaign_event_options(data, args)
     # 统一活动不在当前服务器候选中时回到各任务分别选择，任务自身的活动由下方逻辑更新。
-    unified = deep_get(data, 'EventGeneral.EventGeneral.UnifiedEvent', 'manual')
+    unified = deep_get(data, UNIFIED_EVENT_PATH, 'manual')
     if unified not in unified_event_options(options):
-        deep_set(data, 'EventGeneral.EventGeneral.UnifiedEvent', 'manual')
+        deep_set(data, UNIFIED_EVENT_PATH, 'manual')
     if not is_template:
         for task in EVENTS + RAIDS + COALITIONS + MIXED_CAMPAIGNS:
             candidates = options.get(task, [])
             if candidates and deep_get(data, f'{task}.Campaign.Event', 'campaign_main') not in candidates:
-                deep_set(data, f'{task}.Campaign.Event', candidates[0])
+                target = unified if (task in UNIFIED_EVENT_TASKS and unified in candidates) else candidates[0]
+                deep_set(data, f'{task}.Campaign.Event', target)
             if task in EVENTS and candidates:
                 event = deep_get(data, f'{task}.Campaign.Event', 'campaign_main')
                 folder = Path(__file__).resolve().parents[2] / 'campaign' / event
@@ -445,6 +448,13 @@ class ConfigGenerator:
                 deep_load(path)
             if 'option' in data:
                 deep_load(path, words=data['option'], default=False)
+        # 仅某些任务可选的额外选项也需要翻译，避免将其加入其他任务的选项。
+        for (_, group, arg), override in deep_iter(self.override, depth=3):
+            if isinstance(override, dict) and 'option' in override:
+                options = deep_get(self.argument, keys=[group, arg, 'option'])
+                if options is not None:
+                    extra = [option for option in override['option'] if option not in options]
+                    deep_load([group, arg], words=extra, default=False)
         # 活动名称翻译
         # 名称来源优先级：同语言服务器 > en > cn > jp > tw
         events = {}
@@ -613,6 +623,12 @@ class ConfigGenerator:
                         if int(event.date) == getattr(self, f'_{server}_latest_event_date'):
                             for task in EVENTS + MIXED_CAMPAIGNS:
                                 insert(task)
+                            unified_opts = deep_get(
+                                self.args, keys=f'{UNIFIED_EVENT_PATH}.option_{server}', default=[]
+                            )
+                            if event not in unified_opts:
+                                unified_opts.append(event)
+                            deep_set(self.args, keys=f'{UNIFIED_EVENT_PATH}.option_{server}', value=unified_opts)
 
         for task in EVENTS + MIXED_CAMPAIGNS + WAR_ARCHIVES + RAIDS + COALITIONS:
             latest = {}
@@ -633,9 +649,13 @@ class ConfigGenerator:
             deep_set(self.args, keys=f'{task}.Campaign.Event.option', value=options)
             deep_set(self.args, keys=f'{task}.Campaign.Event.option_bold', value=options)
 
-        # 统一活动开关的候选与活动任务一致，manual 表示各任务分别选择。
-        options = deep_get(self.args, keys=f'{EVENTS[0]}.Campaign.Event.option', default=[])
-        deep_set(self.args, keys='EventGeneral.EventGeneral.UnifiedEvent.option', value=['manual'] + options)
+        unified_latest = {}
+        for server in ARCHIVES_PREFIX.keys():
+            unified_latest[server] = deep_get(self.args, keys=f'{UNIFIED_EVENT_PATH}.option_{server}', default=[])
+        unified_options = set().union(*unified_latest.values())
+        unified_options = sorted(option for option in unified_options if option != 'campaign_main')
+        deep_set(self.args, keys=f'{UNIFIED_EVENT_PATH}.option', value=['manual'] + unified_options)
+        deep_set(self.args, keys=f'{UNIFIED_EVENT_PATH}.option_bold', value=unified_options)
 
     @staticmethod
     def generate_deploy_template():

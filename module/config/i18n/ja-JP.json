@@ -33,7 +33,7 @@
       "help": ""
     },
     "FleetManagement": {
-      "name": "艦隊管理",
+      "name": "艦隊",
       "help": ""
     },
     "RunParams": {
@@ -112,7 +112,7 @@
     },
     "RaidScuttle": {
       "name": "レイド沈船",
-      "help": ""
+      "help": "自律戦闘以外のモードは、編成画面で自律戦闘がオフであることを確認してから出撃します。戦闘中は操作スティックを確認し、自律戦闘のスイッチは操作しません。潜水艦隊を選択し、「毎戦出撃」か「自動召喚」を有効にすると手動戦闘中も召喚できます。"
     },
     "Hospital": {
       "name": "深谷からの手紙",
@@ -124,7 +124,7 @@
     },
     "CoalitionScuttle": {
       "name": "連合沈船",
-      "help": "連合イベントで艦船が撃沈された後に好感度を周回します。複数艦隊での出撃を推奨。第1艦隊で沈めます。関連チュートリアルをご確認ください。"
+      "help": "連合イベントで艦船が撃沈された後に好感度を周回します。複数艦隊での出撃を推奨。第1艦隊で沈めます。関連チュートリアルをご確認ください。自律戦闘以外のモードは、編成画面で自律戦闘がオフであることを確認してから出撃します。戦闘中は操作スティックを確認し、自律戦闘のスイッチは操作しません。潜水艦隊を選択し、「毎戦出撃」か「自動召喚」を有効にすると手動戦闘中も召喚できます。"
     },
     "MaritimeEscort": {
       "name": "海上護衛",
@@ -177,10 +177,6 @@
     "Research": {
       "name": "科学研究室",
       "help": ""
-    },
-    "StorageStatistics": {
-      "name": "倉庫統計",
-      "help": "各ページ3行ずつ、対象の金色・虹色素材を1回走査し、同じページで照合してから統計を更新します。初期状態では無効です。有効にすると設定した間隔（既定値7日）で自動実行され、手動実行も可能です。アイテムは使用・消費しません。検証済みの中国版テンプレートのみ対応しています。"
     },
     "Dorm": {
       "name": "寮舎",
@@ -402,12 +398,16 @@
       "name": "実行パラメータ",
       "help": "スケジューラ・ウォッチドッグ・デバイス・各機能の待機間隔を調整するパラメータ。通常はデフォルトのままで問題ありません。"
     },
+    "StorageStatistics": {
+      "name": "倉庫統計",
+      "help": "各ページ3行ずつ、対象の金色・虹色素材を1回走査し、同じページで照合してから統計を更新します。初期状態では無効です。有効にすると設定した間隔（既定値7日）で自動実行され、手動実行も可能です。アイテムは使用・消費しません。検証済みの中国版テンプレートのみ対応しています。"
+    },
     "FleetScan": {
       "name": "艦隊スキャン",
       "help": "艦隊に編成されている艦船をスキャンします"
     },
     "DockScan": {
-      "name": "ドックデータスキャン",
+      "name": "艦船スキャン",
       "help": "ドックを読み取り、メンタルユニットと艦船技術の分析で共有します。育成や編成変更は行いません。"
     },
     "Daemon": {
@@ -1729,7 +1729,7 @@
       "event_20250814_cn": "淵層界の秘密（復刻）",
       "event_20250912_cn": "アマハラに舞い奉れ（復刻）",
       "event_20251023_cn": "テンペスタと自由群島",
-      "event_20251218_cn": "天穹に響く音謡",
+      "event_20251218_cn": "天穹に響く音謡（復刻）",
       "event_20260226_cn": "春色旅籠Online",
       "event_20260326_cn": "ワンダラー募集計画",
       "event_20260417_cn": "バケーションレーン・きらめく砂浜",
@@ -2023,7 +2023,9 @@
       "combat_manual": "手動操作",
       "stand_still_in_the_middle": "中央で待機",
       "hide_in_bottom_left": "左下隅に隠れる",
-      "hide_in_upper_left": "左上隅に隠れる"
+      "hide_in_upper_left": "左上隅に隠れる",
+      "stand_still": "その場で待機",
+      "drag_right": "右に倒したまま"
     },
     "Fleet1Step": {
       "name": "第一艦隊ステップ",
@@ -2461,6 +2463,7 @@
       "event_20250520_cn": "高い塔の薔薇（復刻）",
       "event_20250814_cn": "淵層界の秘密（復刻）",
       "event_20250912_cn": "アマハラに舞い奉れ（復刻）",
+      "event_20251218_cn": "天穹に響く音謡（復刻）",
       "event_20261022_cn": "テンペスタと霧靄回廊"
     },
     "PtLimit": {
@@ -2606,19 +2609,6 @@
       "help": "",
       "single": "単艦隊連戦",
       "multi": "複数艦隊出撃"
-    }
-  },
-  "CoalitionScuttle": {
-    "_info": {
-      "name": "連合沈船",
-      "help": "連合イベント沈船設定。撃沈される艦船の位置を選択します。"
-    },
-    "Sacrifice": {
-      "name": "犠牲艦の位置",
-      "help": "撃沈される艦船の位置を選択します：前衛/旗艦/前衛+旗艦",
-      "vanguard": "前衛",
-      "flagship": "旗艦",
-      "vanguard_flagship": "前衛+旗艦"
     }
   },
   "EventShop": {
@@ -4596,6 +4586,20 @@
       "winter": "冬"
     }
   },
+  "IslandDirectProduction": {
+    "_info": {
+      "name": "生産計画モード",
+      "help": "初期設定では在庫の不足分を補います。"
+    },
+    "Enable": {
+      "name": "直接生産を有効にする",
+      "help": "完成品の倉庫確認を省略し、種苗・飼料・利用可能な材料は確認します。正の在庫目標は品目を有効にし、料理の数量は今回の生産上限になります。営業時の季節品は販売画面で見つからなければ代替品を使います。直接生産では在庫が余ることがあります。"
+    },
+    "Cursors": {
+      "name": "輪番記録",
+      "help": "前回試した品目を保存します。"
+    }
+  },
   "IslandFarm": {
     "_info": {
       "name": "農地",
@@ -4933,11 +4937,16 @@
       "Aluminium": "アルミ鉱石",
       "Iron": "鉄鉱石",
       "Sulphur": "硫黄鉱石",
-      "Silver": "銀鉱石"
+      "Silver": "銀鉱石",
+      "Coal": "石炭"
     },
     "WorkerFilter": {
       "name": "鉱山作業員フィルター",
       "help": ">で接続。例：ChaoHo > NewJersey > Amagi_chan\nSaratoga > Akashi > Tashkent > YingSwei\nLeMalin > Unicorn > Shimakaze > Cheshire\nChenHai > WilliamDPorter\nHelena > Friedrich > Atago\nYixian > August > Eugen > Hood > Javelin > Laffey > Explorer > Navigator > OceanCrosser > FeiYun > Takao > Anchorage > Belfast > ChangFeng > Mogador > RoyalFortune > DaVinci > Taihou > Nagato > Agir > HwahJah > Argus > Ognevoy\nデフォルト順の先頭2行のみ認識します。指定キャラクターが使用できない場合は WorkerJuu にフォールバックします。"
+    },
+    "MinCoal": {
+      "name": "石炭最低在庫",
+      "help": "在庫がこの値を下回ると石炭を補充します（1回8個）。既定製品の枠では在庫到達後も採掘します。直接生産では正数で輪番に含めます。"
     },
     "MinCopper": {
       "name": "銅鉱石最低在庫",
@@ -4987,7 +4996,8 @@
       "help": "すべての木材が下限に達した後、空いた林場ポストで生産する木材（ポスト数は前の設定）。",
       "Practical": "実用の木材",
       "Selected": "プレミアム木材",
-      "Elegant": "エレガント木材"
+      "Elegant": "エレガント木材",
+      "Raw": "大自然の原木"
     },
     "WorkerFilter": {
       "name": "林場作業員フィルター",
@@ -5004,6 +5014,10 @@
     "MinSelected": {
       "name": "セレクテッド木材最低在庫",
       "help": "倉庫のセレクテッド木材がこの値を下回った場合のみ林場ポジションが生産します。"
+    },
+    "MinRaw": {
+      "name": "大自然の原木の最低在庫",
+      "help": "在庫がこの値を下回ると補充します。直接生産では正の値で輪番に追加します。"
     }
   },
   "IslandDailyGather": {
@@ -6050,7 +6064,7 @@
     },
     "Products": {
       "name": "生産順序",
-      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：file_cabinet, paper, notebook, chair_desk"
+      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：file_cabinet, paper, notebook, chair_desk, choice_wooden_barrel, ornamental_painting"
     }
   },
   "ElectronicProcessing": {
@@ -6067,7 +6081,7 @@
     },
     "Products": {
       "name": "生産順序",
-      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：filter_element, ink_cartridge"
+      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：filter_element, ink_cartridge, clock, battery"
     }
   },
   "Industrial": {
@@ -6084,7 +6098,7 @@
     },
     "Products": {
       "name": "生産順序",
-      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：iron_nail, cutlery, charcoal_brush, cable"
+      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：iron_nail, cutlery, charcoal_brush, cable, chemicals, gunpowder"
     }
   },
   "Handmade": {
@@ -6101,7 +6115,7 @@
     },
     "Products": {
       "name": "生産順序",
-      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：leather, boot, peanut_oil, cloth, rope, shepherd_purse, summer_bouquet, plum_blossom_sachet, winter_bouquet"
+      "help": "生産する品目を順番に「>」で区切って指定します（例「paper > notebook」）。材料が足りないときは次の品目を試します。空欄は既定のルール。島生産プランナーが書き込みます。品目：leather, boot, peanut_oil, cloth, rope, shepherd_purse, summer_bouquet, plum_blossom_sachet, winter_bouquet, gloves, aroma_sachet"
     }
   },
   "IslandAirDrop": {
@@ -7098,6 +7112,18 @@
     "MaxLevel": {
       "name": "スキャン最高レベル",
       "help": "ドックを読み取り、メンタルユニットと艦船技術の分析で共有します。育成や編成変更は行いません。"
+    },
+    "ScanAttributes": {
+      "name": "基礎ステータスを読み取る",
+      "help": "ステータスの2画面を読み取ります。無効時は保存済みの値を保持します。"
+    },
+    "ScanSkills": {
+      "name": "スキルレベルを読み取る",
+      "help": "無効時は保存済みのスキルレベルを保持します。"
+    },
+    "OverwriteScan": {
+      "name": "スキャンで上書き",
+      "help": "ドック全体をスキャンした後、今回の読み取り結果で保存済みの艦船データを置き換えます。"
     }
   },
   "FleetRotation": {
@@ -7560,6 +7586,14 @@
     "DeepRestartAfterFailures": {
       "name": "連続失敗後にディープ再起動",
       "help": "エミュレーターの再起動がこの回数連続で失敗したら「ディープ再起動」に切り替えます：MuMu のすべてのプロセス（バックグラウンドサービスと仮想マシンを含む）を終了してから起動し直します。\n非力な PC で通常の再起動では復帰しないときの最後の手段です。\n注意：多重起動している他のインスタンスも終了します。\n0 で無効（インスタンスの再起動のみ）。既定値は 0。"
+    },
+    "LoggedInElsewhereEnable": {
+      "name": "別端末ログイン時にエミュレータを終了して待機",
+      "help": "「別の端末でログイン」ポップアップを検出した際、再ログインせずエミュレータを自動終了し、指定分数待機した後に再起動してゲームにログインします。デフォルトはオフ。"
+    },
+    "LoggedInElsewhereWaitMinutes": {
+      "name": "別端末ログイン後の待機時間（分）",
+      "help": "別端末ログインでエミュレータを終了してから、再起動してゲームに戻るまでの待機時間（分）。デフォルトは 30 分。"
     }
   },
   "EmulatorManager": {

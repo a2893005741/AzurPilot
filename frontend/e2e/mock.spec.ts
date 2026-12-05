@@ -696,7 +696,11 @@ test('舰队科技完整图鉴区分累计里程碑与当前持有', async ({pag
   await page.goto('/#/i/demo-main/task/FleetAnalysis?tab=technology')
   const table = page.locator('.ft-table-wrap')
   await expect.poll(() => catalogCount, {timeout: 15_000}).toBeGreaterThan(50)
-  await expect(table.locator('tbody tr')).toHaveCount(catalogCount, {timeout: 20_000})
+  // 完整图鉴以虚拟表格呈现：总数来自数据集，DOM 只挂载视口附近的记录。
+  await expect(table.locator('tbody')).toHaveAttribute('data-item-count', String(catalogCount), {timeout: 20_000})
+  const rendered = await table.locator('tbody tr[data-group]').count()
+  expect(rendered).toBeGreaterThan(0)
+  expect(rendered).toBeLessThan(catalogCount)
   // 上游 912d2c27c 把独立保存说明从概览移入折叠的「这些数字怎么看」说明。
   await expect(page.locator('.ft-guide')).toContainText('里程碑独立保存')
   await expect(page.getByRole('button', {name: '舰船底账', exact: true})).toHaveCount(0)
@@ -714,8 +718,8 @@ test('舰队科技完整图鉴区分累计里程碑与当前持有', async ({pag
   await expect(unowned).toHaveAttribute('aria-pressed', 'true')
   // 搜索是包含匹配：普通杜威已完成，杜威·META 仍未获得。
   await expect(table.locator('tr[data-group="10102"]')).toHaveCount(0)
-  await expect(table.locator('tbody tr')).toHaveCount(1)
-  await expect(table.locator('tbody tr')).toContainText('杜威·META')
+  await expect(table.locator('tbody tr[data-group]')).toHaveCount(1)
+  await expect(table.locator('tbody tr[data-group]')).toContainText('杜威·META')
   await quickViews.getByRole('button', {name: /^全部/}).click()
   await page.getByRole('button', {name: /^筛选条件/}).click()
   await page.locator('.ft-filters').getByRole('button', {name: 'Lv.120', exact: true}).click()

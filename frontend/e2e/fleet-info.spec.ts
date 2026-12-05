@@ -27,19 +27,27 @@ test('舰队信息兼容旧记录并展示心情与未知值', async ({page}) =>
     })
   })
   await page.goto('/#/i/testpilot/task/FleetInfo')
-  const fleet = page.locator('.fleet-grid .panel').first()
-  await expect(fleet).toContainText('测试先锋')
-  await expect(fleet).toContainText('舰位 4 · 测试先锋')
-  await expect(fleet).toContainText('舰位 5 · 测试零心情')
-  await expect(fleet).toContainText('Lv.125 · 心情 150')
-  await expect(fleet).toContainText('Lv.100 · 心情 0')
-  await expect(fleet).toContainText('Lv.70 · 心情 未知')
-  await expect(fleet).toContainText('Lv.10 · 心情 未知')
-  await expect(fleet).toContainText('旧字符串')
+  const surface = page.getByRole('region', {name: '水面舰队', exact: true})
+  await expect(surface).toBeVisible({timeout: 15_000})
+  const submarines = page.getByRole('region', {name: '潜艇舰队', exact: true})
+  const ships = [
+    {name: '舰位 4 · 测试先锋', level: 125, morale: '150'},
+    {name: '舰位 5 · 测试零心情', level: 100, morale: '0'},
+    {name: '测试未知', level: 70, morale: '未知'},
+    {name: '旧对象', level: 10, morale: '未知'},
+  ]
+  for (const {name, level, morale} of ships) {
+    const ship = surface.getByRole('article', {name, exact: true})
+    await expect(ship).toContainText(`Lv.${level}`)
+    await expect(ship.getByTitle(`心情 ${morale}`, {exact: true})).toHaveText(morale)
+  }
+  await expect(submarines.getByRole('article', {name: '旧字符串', exact: true}))
+    .toContainText('旧字符串')
   await page.screenshot({path: test.info().outputPath('fleet-info-desktop.png'), fullPage: true, animations: 'disabled'})
   await page.setViewportSize({width: 390, height: 844})
-  await expect(fleet).toContainText('心情 150')
-  const overflow = await page.locator('.fleet-grid').evaluate(element => element.scrollWidth > element.clientWidth)
+  await expect(surface.getByRole('article', {name: '舰位 4 · 测试先锋', exact: true})
+    .getByTitle('心情 150', {exact: true})).toBeVisible()
+  const overflow = await page.locator('.fleet-grid').evaluateAll(grids => grids.some(grid => grid.scrollWidth > grid.clientWidth))
   expect(overflow).toBe(false)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({path: test.info().outputPath('fleet-info-mobile.png'), fullPage: true, animations: 'disabled'})
@@ -62,7 +70,7 @@ test('扫描启动前先保存本次心情更新选项', async ({page}) => {
   const update = page.getByRole('checkbox', {name: '扫描时更新心情'})
   await expect(update).toBeEnabled()
   await update.uncheck()
-  await page.getByRole('switch', {name: '舰队扫描', exact: true}).click()
+  await page.getByRole('button', {name: '舰队扫描', exact: true}).click()
   await expect.poll(() => sent.some(request => request.method === 'tasks.run')).toBe(true)
   const save = sent.findIndex(request => request.method === 'config.patch' && request.params?.changes?.some(
     change => change.path === 'FleetInfo.FleetInfo.UpdateEmotion' && change.value === false))

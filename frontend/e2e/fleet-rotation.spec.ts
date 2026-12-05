@@ -3,7 +3,12 @@
  */
 
 import {routeRpc} from './rpc-route'
-import {expect, test} from '@playwright/test'
+import {expect, test, type Page} from '@playwright/test'
+
+const firstFleet = (page: Page) => page.getByRole('region', {name: '第 1 舰队', exact: true})
+const fleetSlot = (page: Page, number: number) => firstFleet(page)
+  .getByRole('button', {name: new RegExp(`^舰位 ${number} ·`)})
+const openFallback = (page: Page) => firstFleet(page).getByText('高级 / 兜底来源', {exact: true}).click()
 
 test('换船配置保存六队舰位与多选候补，并与调度开关分开保存', async ({page}) => {
   const requests: string[] = []
@@ -15,22 +20,29 @@ test('换船配置保存六队舰位与多选候补，并与调度开关分开�
   await page.goto('/#/i/testpilot/task/FleetRotation')
   await expect(page.getByRole('heading', {name: '换船配置', exact: true})).toBeVisible()
   await expect(page.getByRole('switch')).toHaveCount(0)
-  const fleet = page.getByRole('region', {name: '第 1 舰队', exact: true})
+  const fleet = firstFleet(page)
   await expect(page.locator('.fleet-grid .panel')).toHaveCount(6)
-  await expect(fleet.getByRole('checkbox', {name: /不变/})).toHaveCount(6)
-  for (const number of [3, 4, 5]) await fleet.getByRole('checkbox', {name: `舰位 ${number} · 不变`, exact: true}).check()
+  await expect(fleet.getByRole('button', {name: /^舰位 [1-6] ·.*不变$/})).toHaveCount(6)
+  for (const number of [3, 4, 5]) await fleetSlot(page, number).click()
+  await openFallback(page)
   for (const number of [3, 4, 5, 6]) await fleet.getByRole('checkbox', {name: `候补舰队 ${number}`, exact: true}).check()
   await page.getByRole('button', {name: '保存规则', exact: true}).click()
+  await expect(page.getByText('换船规则已保存', {exact: true})).toBeVisible()
   await expect(page.getByRole('button', {name: '保存规则', exact: true})).toBeDisabled()
-  await page.locator('main').getByRole('link', {name: '换船调度', exact: true}).click()
+  await page.getByRole('tab', {name: '换船调度', exact: true}).click()
   const enable = page.getByRole('switch', {name: '启用心情调度', exact: true})
   await expect(enable).toHaveAttribute('aria-checked', 'false')
   await enable.click()
   await expect(enable).toHaveAttribute('aria-checked', 'true')
   await page.reload()
   await expect(enable).toHaveAttribute('aria-checked', 'true')
-  await page.locator('main').getByRole('link', {name: '换船配置：设置舰位与候补舰队'}).click()
-  for (const number of [3, 4, 5]) await expect(fleet.getByRole('checkbox', {name: `舰位 ${number} · 换船`, exact: true})).toBeChecked()
+  await page.getByRole('tab', {name: '换船配置', exact: true}).click()
+  for (const number of [1, 2, 3, 4, 5, 6]) {
+    const rotates = [3, 4, 5].includes(number)
+    await expect(fleetSlot(page, number)).toHaveAttribute('aria-pressed', String(rotates))
+    await expect(fleetSlot(page, number)).toHaveAccessibleName(rotates ? / · 换船$/ : / · 不变$/)
+  }
+  await openFallback(page)
   for (const number of [3, 4, 5, 6]) await expect(fleet.getByRole('checkbox', {name: `候补舰队 ${number}`, exact: true})).toBeChecked()
   expect(requests).not.toContain('tasks.run')
   expect(requests).not.toContain('scheduler.start')
@@ -56,17 +68,15 @@ test('换船规则提交期间遇到并发修改，保留草稿并显示最新�
   })
   const other = await context.newPage()
   const url = '/#/i/testpilot/task/FleetRotation'
-  const slot = (target: typeof page, number: number) => target
-    .getByRole('region', {name: '第 1 舰队', exact: true})
-    .getByRole('checkbox', {name: new RegExp(`^舰位 ${number} ·`)})
   const save = (target: typeof page) => target.getByRole('button', {name: '保存规则', exact: true})
   try {
     await page.goto(url)
     await other.goto(url)
-    const local = slot(page, 1), external = slot(other, 2)
+    const local = fleetSlot(page, 1), external = fleetSlot(other, 2)
     await expect(local).toBeVisible()
     await expect(external).toBeVisible()
-    const originalLocal = await local.isChecked(), originalExternal = await external.isChecked()
+    const originalLocal = await local.getAttribute('aria-pressed') === 'true'
+    const originalExternal = await external.getAttribute('aria-pressed') === 'true'
     await local.click()
     methods.length = 0
     await save(page).click()
@@ -79,10 +89,10 @@ test('换船规则提交期间遇到并发修改，保留草稿并显示最新�
     sendSave!()
     const discard = page.getByRole('button', {name: '放弃草稿并重新加载', exact: true})
     await expect(discard).toBeVisible()
-    await expect(local).toBeChecked({checked: !originalLocal})
+    await expect(local).toHaveAttribute('aria-pressed', String(!originalLocal))
     await discard.click()
-    await expect(local).toBeChecked({checked: originalLocal})
-    await expect(slot(page, 2)).toBeChecked({checked: !originalExternal})
+    await expect(local).toHaveAttribute('aria-pressed', String(originalLocal))
+    await expect(fleetSlot(page, 2)).toHaveAttribute('aria-pressed', String(!originalExternal))
   } finally {
     await other.close()
   }

@@ -42,6 +42,8 @@ from module.ui.ui import UI
 
 BEACON_REWARD_SERVERS = ('cn', 'en', 'jp')
 OCR_META_SYNC_PT = Digit(META_SYNC_PT, letter=(255, 255, 255), threshold=128, name='OCR_META_SYNC_PT')
+# 舰船未满 100% 时研究室中部显示「当前/目标」，当前值为红字、目标值为浅粉字，按红色只取当前值。
+OCR_META_SYNC_COUNT = Digit(META_SYNC_COUNT, letter=(235, 85, 85), threshold=75, name='OCR_META_SYNC_COUNT')
 
 
 class BeaconReward(Combat, UI):
@@ -61,10 +63,15 @@ class BeaconReward(Combat, UI):
     """
     last_meta_sync_pt = None
 
-    def record_meta_sync_pt(self):
-        """读取当前同步页截图，有效时记录当期累计同步点数。"""
-        pt = OCR_META_SYNC_PT.ocr(self.device.image)
-        if getattr(OCR_META_SYNC_PT, 'last_valid', False) and 0 <= pt <= 200000:
+    def record_meta_sync_pt(self, ocr=None):
+        """读取当前截图，有效时记录当期累计同步点数。
+
+        Args:
+            ocr (Digit | None): 读数区域，默认读取同步页；研究室未满 100% 时传 OCR_META_SYNC_COUNT。
+        """
+        ocr = ocr or OCR_META_SYNC_PT
+        pt = ocr.ocr(self.device.image)
+        if getattr(ocr, 'last_valid', False) and 0 <= pt <= 200000:
             self.last_meta_sync_pt = pt
             LogRes(self.config).record('MetaPt', pt, observed=True)
             logger.attr('META同步值', pt)
@@ -76,7 +83,7 @@ class BeaconReward(Combat, UI):
 
         Pages:
             in: BEACON_LIST，或相邻的信标入口、支援列表
-            out: REWARD_CHECK（成功时）
+            out: REWARD_CHECK 或研究室 SYNC_ENTER（成功时）
         """
         return self._sync_page_enter(skip_first_screenshot, from_research=False)
 
@@ -86,7 +93,11 @@ class BeaconReward(Combat, UI):
         return self.beacon_sync_enter()
 
     def _sync_page_enter(self, skip_first_screenshot, *, from_research):
-        """通过当前页面的同步入口进入 REWARD_CHECK；超时不影响主任务。"""
+        """进入能读到当期点数的页面并记录；超时不影响主任务。
+
+        舰船满 100% 后点数在 REWARD_CHECK 同步页；未满时没有同步页，
+        「资讯同步」只会提示同步值不足（信标页的入口也落到研究室），点数是研究室中部计数的当前值。
+        """
         timeout = Timer(8).start()
         skip_first_screenshot = skip_first_screenshot and getattr(self.device, 'image', None) is not None
         while True:
@@ -98,13 +109,15 @@ class BeaconReward(Combat, UI):
             if self.appear(REWARD_CHECK, offset=(20, 20)):
                 self.record_meta_sync_pt()
                 return True
+            if self.appear(SYNC_ENTER, offset=(20, 20)) \
+                    and self.record_meta_sync_pt(OCR_META_SYNC_COUNT) is not None:
+                return True
             if timeout.reached():
                 logger.warning('[META-同步] 等待同步页超时，跳过点数采集')
                 return False
 
             if from_research:
                 if (self.appear_then_click(REWARD_ENTER, offset=(20, 20), interval=2)
-                        or self.appear_then_click(SYNC_ENTER, offset=(20, 20), interval=2)
                         or (self.config.SERVER == 'en'
                             and self.appear_then_click(SYNC_ENTER2, offset=(20, 20), interval=2))):
                     continue

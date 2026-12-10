@@ -11,7 +11,8 @@ import module.config.server as server
 server.server = 'cn'
 
 from module.meta_reward import meta_reward
-from module.meta_reward.assets import BEACON_SYNC_ENTER, META_SYNC_PT, REWARD_CHECK, REWARD_ENTER
+from module.meta_reward.assets import (BEACON_SYNC_ENTER, META_SYNC_COUNT, META_SYNC_PT, REWARD_CHECK,
+                                       REWARD_ENTER, SYNC_ENTER)
 from module.ocr.al_ocr import AlOcr, DEFAULT_ONNX_MODEL_VERSION, OcrSettings
 from module.ocr.ocr import Digit
 
@@ -104,14 +105,40 @@ class MetaPtCollectorTests(unittest.TestCase):
         self.reward.meta_wait_reward_page = Mock()
         self.reward.meta_sync_notice_appear = Mock(return_value=False)
         self.reward.meta_reward_notice_appear = Mock(return_value=False)
-        self.reward.appear = Mock(side_effect=[False, True])
-        self.reward.appear_then_click = Mock(return_value=True)
+        research, sync = self.reward.device.image, object()
+        self.reward.device.screenshot.side_effect = lambda: setattr(self.reward.device, 'image', sync)
+        self.reward.appear = Mock(side_effect=lambda button, **kw: button is REWARD_CHECK
+                                  and self.reward.device.image is sync)
+        self.reward.appear_then_click = Mock(side_effect=lambda button, **kw: button is REWARD_ENTER
+                                             and self.reward.device.image is research)
         self.reward.record_meta_sync_pt = Mock(side_effect=lambda: setattr(self.reward, 'last_meta_sync_pt', 70000) or 70000)
 
         self.assertEqual(self.reward.run(), 70000)
         self.reward.appear_then_click.assert_called_once_with(REWARD_ENTER, offset=(20, 20), interval=2)
         self.reward.device.screenshot.assert_called_once_with()
         self.reward.record_meta_sync_pt.assert_called_once_with()
+
+    def test_research_page_below_full_sync_reads_counter_without_clicking(self):
+        # 未满 100% 时「资讯同步」只提示同步值不足，必须直接读研究室中部计数。
+        self.reward.appear = Mock(side_effect=lambda button, **kw: button is SYNC_ENTER)
+        self.reward.appear_then_click = Mock(return_value=False)
+        self.reward.record_meta_sync_pt = Mock(return_value=405)
+
+        self.assertTrue(self.reward._sync_page_enter(True, from_research=True))
+        self.reward.record_meta_sync_pt.assert_called_once_with(meta_reward.OCR_META_SYNC_COUNT)
+        self.reward.appear_then_click.assert_not_called()
+        self.reward.device.screenshot.assert_not_called()
+
+    def test_research_counter_reads_current_value_only(self):
+        # 资源图保留真机研究室「405/500」原样像素：红字为当前值，浅粉色目标值不得混入。
+        with Image.open(META_SYNC_COUNT.file) as image:
+            frame = np.array(image.convert('RGB'))
+        settings = OcrSettings('onnx', 'cpu', False, DEFAULT_ONNX_MODEL_VERSION['azur_lane'])
+        model = AlOcr(name='azur_lane', settings=settings, save_debug_images=False)
+        reader = Digit(META_SYNC_COUNT, letter=(235, 85, 85), threshold=75)
+        with patch.object(Digit, 'cnocr', new_callable=PropertyMock, return_value=model):
+            self.assertEqual(reader.ocr(frame), 405)
+        self.assertTrue(reader.last_valid)
 
 
 if __name__ == '__main__':

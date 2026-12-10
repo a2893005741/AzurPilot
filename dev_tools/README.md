@@ -22,7 +22,7 @@
 - **`button_extract.py`**: 读取 `assets` 目录下的原始图片素材，提取按钮区域和颜色特征，自动生成 `module/xx/assets.py` 中的 UI 元素代码。
 - **`button_region_editor.py`**: 按钮区域编辑交互工具，用于快速框选或调整按钮识别范围。
 - **`coordinate_picker.py`**: 游戏截图坐标拾取工具，方便开发者定位特定界面像素点或区域。
-- **`device_shot.py`**: 开发用设备命令行。`shot` 随时截取 1280×720 无损 PNG 到 `screenshots/<实例>/`（实例无需运行），`click` / `swipe` / `long_press` / `key` 用于导航到目标界面；操作类命令请先停止该实例的调度器。例：`uv run python -m dev_tools.device_shot shot ap --name main_page`。
+- **`device_shot.py`**: 开发用设备命令行。`shot` 随时截取 1280×720 无损 PNG 到 `screenshots/<实例>/`（实例无需运行），`click` / `swipe` / `long_press` / `key` 用于导航到目标界面；操作类命令请先停止该实例的调度器。例：`uv run python -m dev_tools.device_shot shot ap --name main_page`。`record` 连续截图录制动画帧序列到 `screenshots/<实例>/<时间>[_<标签>]/`，用于挑选多帧 GIF 模板，例：`uv run python -m dev_tools.device_shot record ap --seconds 10 --name akashi`。
 - **`ocr_ncnn_convert.py`**: 从 PP-OCRv6 ONNX 识别模型通过 pnnx 转换为 ncnn 运行时格式（`bin/ocr_models/ncnn/ppocr_v6.param/bin`）。
 - **`relative_record.py` (包含 gif 系列)**: 自动化连续截图辅助工具，通常用来给在海面上浮动的人型塞壬录制动态图，筛选出无背景遮挡的纯净图片作为识别模板。
 - **`relative_crop.py`**: 基于已识别出的海域网格进行等比裁剪测试，主要用于截取分析网格内部的特定区域（如敌人类型图标）。

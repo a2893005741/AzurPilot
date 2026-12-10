@@ -12,9 +12,14 @@
     uv run python -m dev_tools.device_shot click alas 1180 660
     uv run python -m dev_tools.device_shot swipe alas 900 400 300 400 --duration 400
     uv run python -m dev_tools.device_shot key alas BACK
+    uv run python -m dev_tools.device_shot record alas --seconds 10 --name akashi
 
 截图保存在 ``screenshots/<实例>/<时间>[_<标签>].png``，为 1280×720 无损 PNG，
 可直接用于裁剪 ``assets/`` 模板或离线调试 OCR 区域。
+
+``record`` 连续截图录下动画（如大世界地图上的 Q 版人物），供挑选多帧 GIF 模板。
+它在当前进程里直接连接设备，帧先留在内存里、录完再统一写盘，避免 PNG 编码拖慢帧率；
+帧序列保存在 ``screenshots/<实例>/<时间>[_<标签>]/0000.png`` 起。
 """
 import argparse
 import json
@@ -66,7 +71,54 @@ def parser():
     key = commands.add_parser('key', help='发送按键，如 BACK')
     key.add_argument('instance', type=instance_name)
     key.add_argument('key', choices=sorted(KEYCODES))
+    record = commands.add_parser('record', help='连续截图录制动画帧序列')
+    record.add_argument('instance', type=instance_name)
+    record.add_argument('--seconds', type=record_seconds, default=10, help='录制时长（秒），默认 10，最长 60')
+    record.add_argument('--interval', type=float, default=0.1, help='两帧最小间隔（秒），默认 0.1')
+    record.add_argument('--name', type=snapshot_name, default='', help='目录名标签，如 akashi')
     return root
+
+
+def record_seconds(value):
+    """录制帧全部暂存在内存（每帧约 2.7MB），限制时长避免占满内存。"""
+    seconds = float(value)
+    if not 0 < seconds <= 60:
+        raise argparse.ArgumentTypeError('录制时长需在 0 到 60 秒之间')
+    return seconds
+
+
+def record(args):
+    """在当前进程连接设备连续截图，录完后把帧序列写入同一目录。"""
+    import os
+    import time
+    from datetime import datetime
+
+    from PIL import Image
+
+    os.environ['ALAS_CONFIG_NAME'] = args.instance
+    from module.config.config import AzurLaneConfig
+    from module.device.device import Device
+
+    device = Device(AzurLaneConfig(args.instance))
+    # 画面长时间不变是录制的正常情况，不能被当成游戏卡死。
+    device.disable_stuck_detection()
+    device.screenshot_interval_set(args.interval)
+
+    frames = []
+    start = time.perf_counter()
+    while time.perf_counter() - start < args.seconds:
+        frames.append(device.screenshot().copy())
+    elapsed = time.perf_counter() - start
+
+    stem = datetime.now().strftime('%Y%m%d-%H%M%S') + (f'_{args.name}' if args.name else '')
+    directory = (Path('screenshots') / args.instance / stem).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    for index, frame in enumerate(frames):
+        Image.fromarray(frame).save(directory / f'{index:04d}.png', format='PNG')
+    print(json.dumps({'saved_dir': str(directory), 'frames': len(frames),
+                      'seconds': round(elapsed, 2), 'fps': round(len(frames) / elapsed, 2)},
+                     ensure_ascii=False, indent=2))
+    return 0
 
 
 def request(args):
@@ -88,6 +140,8 @@ def main(argv=None):
     from module.mcp.execution import run_device
 
     args = parser().parse_args(argv)
+    if args.command == 'record':
+        return record(args)
     operation, params = request(args)
     try:
         result = run_device(operation, args.instance, params)

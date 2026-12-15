@@ -2910,6 +2910,15 @@ class AzurLaneAutoScript:
             except Exception as e:
                 logger.warning(f'调试服务启动失败：{e}')
 
+        if (os.name == 'nt' and getattr(config, 'EmulatorManagement_UUDisplayRecovery', False) is True
+                and config.EmulatorInfo_Emulator != 'SSH'):
+            from module.device.platform.display_guard import watch_display
+
+            with watch_display():
+                return self._run_scheduler()
+        return self._run_scheduler()
+
+    def _run_scheduler(self):
         # 全局异常连续失败计数（仅用于日志展示和退避策略，不再触发退出）
         consecutive_global_failures = 0
         RESTART_DELAY = 20

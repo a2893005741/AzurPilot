@@ -46,6 +46,7 @@ dependencies = [
     "cryptography>=49.0.0",
     "keyring>=25.6.0",
     "portalocker>=3.2.0",
+    "pywin32>=312; sys_platform == 'win32'",
     "openpyxl>=3.1.5,<4",
     "pyflared==0.1.0",
     "niquests>=3.21.2,<4",

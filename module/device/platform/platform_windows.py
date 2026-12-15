@@ -1030,6 +1030,14 @@ $desktop.Document.Application.ShellExecute($exe, '--from-shortcut', (Split-Path 
         """
         logger.hr('模拟器启动', level=1)
 
+        # 与后台显示恢复共用跨实例锁，避免在虚拟屏尚未恢复时启动模拟器。
+        if (self.config.EmulatorManagement_UUDisplayRecovery is True
+                and self.config.EmulatorInfo_Emulator != 'SSH'):
+            from module.device.platform.display_guard import recover_recent
+
+            if not recover_recent():
+                return False
+
         watch_timeout = EMULATOR_START_WATCH_TIMEOUTS[
             min(max(failures, 0), len(EMULATOR_START_WATCH_TIMEOUTS) - 1)
         ]

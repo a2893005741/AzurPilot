@@ -944,6 +944,10 @@
           10
         ]
       },
+      "UUDisplayRecovery": {
+        "type": "checkbox",
+        "value": false
+      },
       "LoggedInElsewhereEnable": {
         "type": "checkbox",
         "value": false

@@ -1332,6 +1332,7 @@ class GeneratedConfig:
     EmulatorManagement_ForceScheduledRestart = False
     EmulatorManagement_RestartIntervalHours = 4
     EmulatorManagement_DeepRestartAfterFailures = 0
+    EmulatorManagement_UUDisplayRecovery = False
     EmulatorManagement_LoggedInElsewhereEnable = False
     EmulatorManagement_LoggedInElsewhereWaitMinutes = 30
 

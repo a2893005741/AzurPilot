@@ -2829,6 +2829,7 @@ EmulatorManagement:
   DeepRestartAfterFailures:
     value: 0
     validate: [0, 10]
+  UUDisplayRecovery: false
   LoggedInElsewhereEnable: false
   LoggedInElsewhereWaitMinutes:
     value: 30

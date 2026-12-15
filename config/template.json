@@ -173,6 +173,7 @@
       "ForceScheduledRestart": false,
       "RestartIntervalHours": 4,
       "DeepRestartAfterFailures": 0,
+      "UUDisplayRecovery": false,
       "LoggedInElsewhereEnable": false,
       "LoggedInElsewhereWaitMinutes": 30
     },

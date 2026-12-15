@@ -7587,6 +7587,10 @@
       "name": "Deep restart after N failures",
       "help": "Once the emulator has failed to restart this many times in a row, switch to a deep restart: kill every MuMu process (including background services and the VM) and start over.\nA last-resort escape hatch for weak machines where normal restarts never come up.\nNote: a deep restart also kills any other MuMu instances you are running.\n0 disables it (restart the instance only). Default 0."
     },
+    "UUDisplayRecovery": {
+      "name": "Recover UU virtual display after AMD timeout (Windows)",
+      "help": "For PCs using a UU Remote virtual display at 4K 60 Hz only. After an AMD driver timeout, attempt recovery if the desktop drops to 640×480 or OpenGL falls back to 1.1 at 4K. If the display disappears, recovery may restart the UU service, which requires administrator privileges and briefly disconnects remote access. Limited to once per 15 minutes. Off by default. Restart the script to apply."
+    },
     "LoggedInElsewhereEnable": {
       "name": "Close Emulator & Wait on Login Elsewhere",
       "help": "When the Logged in elsewhere popup is detected, stop the emulator without re-logging in, wait for the configured minutes, then restart the emulator and enter the game. Disabled by default."

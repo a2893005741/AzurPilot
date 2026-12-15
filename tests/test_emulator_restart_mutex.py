@@ -140,6 +140,15 @@ class TestEmulatorOpExclusive(unittest.TestCase):
         self.assertEqual(list(EMULATOR_START_WATCH_TIMEOUTS),
                          sorted(EMULATOR_START_WATCH_TIMEOUTS))
 
+    def test_failed_display_recovery_defers_launch(self):
+        platform = make_platform()
+        platform.config.EmulatorManagement_UUDisplayRecovery = True
+        with patch('module.device.platform.display_guard.recover_recent', return_value=False) as recover:
+            self.assertFalse(platform.emulator_start())
+            recover.assert_called_once_with()
+        platform._emulator_function_wrapper.assert_not_called()
+        platform.emulator_start_watch.assert_not_called()
+
     def test_start_makes_exactly_one_attempt(self):
         """一轮只试一次，重试交给调度器下一轮——不再在一次调用里连试 3 次。"""
         platform = make_platform()
@@ -162,6 +171,7 @@ class TestMumu12Lifecycle(unittest.TestCase):
 
     def setUp(self):
         self.platform = PlatformWindows.__new__(PlatformWindows)
+        self.platform.config = Mock(EmulatorManagement_UUDisplayRecovery=False)
         self.platform.emulator_instance = EmulatorInstance(
             serial='127.0.0.1:16448',
             name='MuMuPlayer-15.0-2',

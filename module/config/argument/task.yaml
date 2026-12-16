@@ -87,6 +87,13 @@ Event:
     EventGeneral:
       - EventGeneral
       - TaskBalancer
+    EventVisual:
+      - Scheduler
+      - Campaign
+      - StopCondition
+      - Fleet
+      - Emotion
+      - HpControl
     Event:
       - Scheduler
       - Campaign

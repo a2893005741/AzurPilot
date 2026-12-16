@@ -2264,6 +2264,10 @@ class AzurLaneAutoScript:
     def main3(self):
         self._run_campaign()
 
+    def event_visual(self):
+        from module.event.visual import EventVisual
+        EventVisual(config=self.config, device=self.device).run_once()
+
     def event(self):
         self._run_campaign()
 

@@ -25,6 +25,7 @@
     "page": "setting",
     "tasks": [
       "EventGeneral",
+      "EventVisual",
       "Event",
       "Event2",
       "Event3",

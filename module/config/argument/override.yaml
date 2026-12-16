@@ -123,6 +123,26 @@ Ambush11:
 
 # ==================== Event ====================
 
+EventVisual:
+  Campaign:
+    Name:
+      type: select
+      option: [A1, A2, A3, B1, B2, B3, T1, T2, T3, T4, T5, T6]
+    Event: campaign_main
+    Mode: normal
+    UseAutoSearch: false
+    UseClearMode: false
+    ContinueAfterRestart: false
+    Use2xBook: false
+    AmbushEvade: true
+    UseRecommendFleet: false
+    DefeatWithdraw: withdraw_stop
+  StopCondition:
+    RunCount: 0
+    MapAchievement: non_stop_clear_all
+    StageIncrease: false
+    GetNewShip: false
+    ReachLevel: 0
 Event:
   Campaign:
     MultipleSortiesCount:

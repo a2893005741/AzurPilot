@@ -86,6 +86,10 @@
       "name": "Event General",
       "help": ""
     },
+    "EventVisual": {
+      "name": "Visual event clear (beta)",
+      "help": "No map file required. Open the normal event stage list, enter a visible stage (e.g. A3) and set fleet movement limits. Attempts one full clear, then disables this task."
+    },
     "Event": {
       "name": "Event Map-1",
       "help": "This function is designed for regular events; co-op raid events usually have a dedicated settings page."

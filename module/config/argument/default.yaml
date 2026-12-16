@@ -24,6 +24,9 @@ OperationHandover:
 
 # ==================== Event ====================
 
+EventVisual:
+  Campaign:
+    Name: A3
 EventA:
   EventDaily:
     StageFilter: |-

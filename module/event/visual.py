@@ -1,6 +1,6 @@
 """普通活动单次视觉开荒。只使用本回合观察到的网格，不加载关卡文件。"""
 import re
-from collections import deque
+from collections import Counter, deque
 
 import numpy as np
 
@@ -17,6 +17,10 @@ from module.ui.page import page_campaign_menu, page_event
 from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 
+class VisualAlignmentError(ScriptEnd):
+    """本次拼图无法继续使用，仍可从当前画面重新定位。"""
+
+
 class VisualBoard:
     """一次移动前的拼图。以首次视野中心为原点，滑动只更新相机，走一步即丢弃。"""
 
@@ -27,8 +31,9 @@ class VisualBoard:
         self.mobs = set()
         self.bosses = set()
 
-    def observe(self, view, camera):
+    def observe(self, view, camera, landing=None):
         offset = np.subtract(camera, view.center_loca)
+        landed = None
         for grid in view:
             pos = tuple((offset + grid.location).tolist())
             if grid.is_boss:
@@ -39,8 +44,37 @@ class VisualBoard:
                 self.current.add(pos)
             elif grid.is_fleet:
                 self.fleets.add(pos)
+                # 绿箭头可能被顶栏遮住。只在到达或战胜后，用新图同一位置的舰队标志确认落点。
+                if landing is not None and np.max(np.abs(grid.screen2grid([landing])[0] - 0.5)) < 0.2:
+                    landed = pos
             elif grid.is_submarine or grid.predict_sea():
                 self.sea.add(pos)
+        if landed is not None and not self.current:
+            self.current.add(landed)
+            self.fleets.discard(landed)
+            logger.attr('视觉落点确认', landed)
+
+    @staticmethod
+    def marker_shift(before, after, swipe):
+        """海面纹理匹配失败时，要求至少两个同类标志支持唯一的最佳位移。"""
+        def markers(view):
+            for grid in view:
+                if grid.is_enemy or grid.is_siren or grid.is_boss or grid.is_fleet:
+                    kind = 'fleet' if grid.is_fleet else grid.str
+                    yield kind, np.subtract(grid.location, view.center_loca)
+
+        votes = Counter()
+        old, new = list(markers(before)), list(markers(after))
+        for kind, start in old:
+            for other, end in new:
+                if kind != other:
+                    continue
+                delta = tuple((start - end).tolist())
+                if all(d * s >= 0 and abs(d) <= abs(s) + 1 for d, s in zip(delta, swipe)):
+                    votes[delta] += 1
+        best = votes.most_common(2)
+        if best and best[0][1] >= 2 and (len(best) == 1 or best[0][1] > best[1][1]):
+            return best[0][0]
 
     def route(self, allow_boss=False):
         """按海面四邻接找最近的敌人。敌格只可作为终点，不能穿过 Boss 赶路。"""
@@ -67,6 +101,9 @@ class VisualBoard:
 
 class EventVisual(CampaignBase):
     """独立单局任务，普通活动图仍走 CampaignRun 的静态地图。"""
+
+    _landing = None
+    _swipe_limit = (3, 2)
 
     def run_once(self):
         """自动导航到指定普通活动关卡，单次出击，不接管已在进行的战役。
@@ -195,8 +232,18 @@ class EventVisual(CampaignBase):
             self.enter_map(entrance, mode='normal')
             self.handle_map_fleet_lock()
             self._select_fleet(1)
+            self._swipe_limit = (3, 2)
             for _ in range(60):
-                self._advance()
+                try:
+                    self._advance()
+                except VisualAlignmentError as exc:
+                    # 从当前画面重新建图，最多缩小两次，不沿用失去定位前的路线。
+                    if self._swipe_limit == (1, 1):
+                        raise
+                    self._swipe_limit = (self._swipe_limit[0] - 1, 1)
+                    logger.warning(f'[视觉开荒] {exc}，丢弃拼图，以 {self._swipe_limit} 重扫')
+                    continue
+                self._swipe_limit = (3, 2)
             raise ScriptEnd('已达到单局行动上限，请检查地图')
         except CampaignEnd:
             if self.boss_engaged and not self.combat_result.defeated:
@@ -220,11 +267,16 @@ class EventVisual(CampaignBase):
         self.view.predict()
         if self._prev_view is not None:
             # predict_swipe 返回当前图的物体相对参数图的位移，和相机运动方向相反。
-            delta = self._prev_view.predict_swipe(self.view)
-            self._prev_view = None
+            previous, swipe = self._prev_view, self._prev_swipe
+            self._prev_view = self._prev_swipe = None
+            delta = previous.predict_swipe(self.view)
             # 靠近边界时 3 格滑动可能实际只走 1 格，不能按请求距离推算。
-            if delta is None or any(d * s < 0 or abs(d) > abs(s) + 1 for d, s in zip(delta, self._prev_swipe)):
-                raise ScriptEnd(f'无法对齐相邻视野：计划 {self._prev_swipe}，实测 {delta}')
+            if delta is None or any(d * s < 0 or abs(d) > abs(s) + 1 for d, s in zip(delta, swipe)):
+                shift = VisualBoard.marker_shift(previous, self.view, swipe)
+                if shift is None:
+                    raise VisualAlignmentError(f'无法对齐相邻视野：计划 {swipe}，实测 {delta}')
+                logger.attr('视觉标志对齐', shift)
+                delta = shift
             self.camera = tuple(np.add(self.camera, delta).tolist())
         logger.attr('视觉相机', self.camera)
         self.view.show()
@@ -243,20 +295,22 @@ class EventVisual(CampaignBase):
 
         def sweep(vector, edge):
             for _ in range(8):
-                if getattr(self.view, edge):
+                if board.route() or getattr(self.view, edge):
                     return
                 if not pan(vector) and not pan(vector):
                     return
             raise ScriptEnd('未能确定地图边界')
 
-        sweep((-3, 0), 'left_edge')
-        sweep((0, -2), 'lower_edge')  # Homography 的 lower 指较小的屏幕 y。
+        dx, dy = self._swipe_limit
+        sweep((-dx, 0), 'left_edge')
+        sweep((0, -dy), 'lower_edge')  # Homography 的 lower 指较小的屏幕 y。
         for row in range(8):
             if row % 2:
-                sweep((-3, 0), 'left_edge')
+                sweep((-dx, 0), 'left_edge')
             else:
-                sweep((3, 0), 'right_edge')
-            if self.view.upper_edge or (not pan((0, 2)) and not pan((0, 2))):
+                sweep((dx, 0), 'right_edge')
+            # 可达道中出现就可以继续走；只有找 Boss 才需要完成全图复查。
+            if board.route() or self.view.upper_edge or (not pan((0, dy)) and not pan((0, dy))):
                 return
         raise ScriptEnd('未能确定地图下边界')
 
@@ -272,7 +326,7 @@ class EventVisual(CampaignBase):
                     area = (x - 9, y - 9, x + 9, y + 9)
                     return grid, Button(area, (0, 0, 0), area, name=f'VISUAL_{target}')
             before = self.camera
-            self.map_swipe(tuple(np.clip(diff, (-3, -2), (3, 2)).tolist()))
+            self.map_swipe(tuple(np.clip(diff, np.negative(self._swipe_limit), self._swipe_limit).tolist()))
             if self.camera == before:
                 break
         raise ScriptEnd(f'目标 {target} 不在可点击范围')
@@ -284,7 +338,8 @@ class EventVisual(CampaignBase):
         if self.hp_retreat_triggered():
             self.withdraw()
         board = VisualBoard()
-        board.observe(self.view, self.camera)
+        board.observe(self.view, self.camera, landing=self._landing)
+        self._landing = None
         route = board.route()
         if not route:
             self._scan(board)
@@ -336,6 +391,8 @@ class EventVisual(CampaignBase):
                 if self.combat_result.defeated:
                     raise ScriptEnd('舰队战败，停止开荒')
                 self.boss_engaged = False
+                if attack:
+                    self._landing = grid.grid2screen([[0.5, 0.5]])[0]
                 return
             if self.handle_in_stage() or self.handle_story_skip() or self.handle_guild_popup_cancel():
                 continue
@@ -351,6 +408,7 @@ class EventVisual(CampaignBase):
                 self.view.update(image)
                 if not attack and (grid.predict_current_fleet() or grid.predict_fleet()):
                     if arrived.start().reached():
+                        self._landing = grid.grid2screen([[0.5, 0.5]])[0]
                         return
                 else:
                     arrived.clear()

@@ -362,6 +362,7 @@
           "DroidCast_raw",
           "nemu_ipc",
           "ldopengl",
+          "modavd",
           "azurpilot_android"
         ]
       },
@@ -423,6 +424,7 @@
           "MuMuPlayer",
           "MuMuPlayerX",
           "MuMuPlayer12",
+          "ModAVD",
           "MEmuPlayer",
           "BlueStacksAir",
           "MuMuPro",
@@ -2767,8 +2769,13 @@
           "langley",
           "bogue",
           "ranger",
-          "hermes"
+          "hermes",
+          "name_search"
         ]
+      },
+      "FlagshipShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonCVFilter": {
         "type": "textarea",
@@ -2793,8 +2800,13 @@
           "aulick_or_foote",
           "cassin_or_downes",
           "z20_or_z21",
-          "DDG"
+          "DDG",
+          "name_search"
         ]
+      },
+      "VanguardShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonDDFilter": {
         "type": "textarea",
@@ -2871,17 +2883,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -2915,7 +2921,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -3389,8 +3396,13 @@
           "langley",
           "bogue",
           "ranger",
-          "hermes"
+          "hermes",
+          "name_search"
         ]
+      },
+      "FlagshipShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonCVFilter": {
         "type": "textarea",
@@ -3415,8 +3427,13 @@
           "aulick_or_foote",
           "cassin_or_downes",
           "z20_or_z21",
-          "DDG"
+          "DDG",
+          "name_search"
         ]
+      },
+      "VanguardShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonDDFilter": {
         "type": "textarea",
@@ -3493,17 +3510,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -3537,7 +3548,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -4012,8 +4024,13 @@
           "langley",
           "bogue",
           "ranger",
-          "hermes"
+          "hermes",
+          "name_search"
         ]
+      },
+      "FlagshipShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonCVFilter": {
         "type": "textarea",
@@ -4038,8 +4055,13 @@
           "aulick_or_foote",
           "cassin_or_downes",
           "z20_or_z21",
-          "DDG"
+          "DDG",
+          "name_search"
         ]
+      },
+      "VanguardShipNames": {
+        "type": "textarea",
+        "value": ""
       },
       "CommonDDFilter": {
         "type": "textarea",
@@ -4512,17 +4534,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -4556,7 +4572,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "PtLimit": {
@@ -5121,17 +5138,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -5165,7 +5176,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -5674,17 +5686,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -5718,7 +5724,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -6227,17 +6234,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -6271,7 +6272,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -6779,17 +6781,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -6823,7 +6819,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -7332,17 +7329,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -7376,7 +7367,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -10806,17 +10798,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -10850,7 +10836,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -11370,17 +11357,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -11414,7 +11395,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -11934,17 +11916,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -11978,7 +11954,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -12498,17 +12475,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -12542,7 +12513,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -13041,17 +13013,11 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ],
         "option_cn": [
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn"
+          "event_20261216_cn"
         ],
         "option_en": [
           "event_20251218_cn",
@@ -13085,7 +13051,8 @@
           "event_20250814_cn",
           "event_20250912_cn",
           "event_20251218_cn",
-          "event_20261022_cn"
+          "event_20261022_cn",
+          "event_20261216_cn"
         ]
       },
       "Mode": {
@@ -15285,6 +15252,7 @@
           "event_20250912_cn",
           "event_20251218_cn",
           "event_20261022_cn",
+          "event_20261216_cn",
           "war_archives_20180607_cn",
           "war_archives_20180726_cn",
           "war_archives_20181020_en",
@@ -15339,14 +15307,7 @@
         ],
         "option_cn": [
           "campaign_main",
-          "event_20251218_cn",
-          "event_20250912_cn",
-          "event_20250814_cn",
-          "event_20250520_cn",
-          "event_20250227_cn",
-          "event_20241219_cn",
-          "event_20240912_cn",
-          "event_20240815_cn",
+          "event_20261216_cn",
           "war_archives_20230817_cn",
           "war_archives_20251023_cn",
           "war_archives_20241024_cn",
@@ -15589,6 +15550,7 @@
           "event_20250912_cn",
           "event_20251218_cn",
           "event_20261022_cn",
+          "event_20261216_cn",
           "war_archives_20180607_cn",
           "war_archives_20180726_cn",
           "war_archives_20181020_en",

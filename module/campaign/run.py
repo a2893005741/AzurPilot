@@ -28,7 +28,8 @@ from module.config.config import AzurLaneConfig, TaskEnd
 from module.config.event_rotation import record_event_rotation, rotation_settings
 from module.config.time_source import now as current_time
 from module.config.task_priority import parse_task_priority
-from module.exception import CampaignEnd, RequestHumanTakeover, ScriptEnd
+from module.exception import (CampaignEnd, FleetRotationBlocked, GameStuckError,
+                              GameTooManyClickError, RequestHumanTakeover, ScriptEnd)
 from module.handler.fast_forward import map_files, to_map_file_name
 from module.logger import logger
 from module.notify import handle_notify
@@ -499,6 +500,14 @@ class CampaignRun(CampaignEvent, ShopStatus):
             self.config.task_call('Commission')
             self.config.task_stop('Commission notice found')
 
+    @staticmethod
+    def _call_fleet_rotation(action, *args):
+        """换船的有界失败与普通战斗故障分开，不交给通用重启恢复。"""
+        try:
+            return action(*args)
+        except (RequestHumanTakeover, GameStuckError, GameTooManyClickError) as exc:
+            raise FleetRotationBlocked(str(exc)) from exc
+
     def run(self, name, folder='campaign_main', mode='normal', total=0, resume=False):
         """完成战役调用后，在同一任务归因范围内核对末轮资源。"""
         from module.campaign.recovery import CAMPAIGN_RESTART_ERRORS, capture_campaign_recovery
@@ -564,7 +573,7 @@ class CampaignRun(CampaignEvent, ShopStatus):
             self.campaign.device.image = self.device.image
             if not resume_map:
                 from module.campaign.fleet_training import recover_reading
-                recover_reading(self, mode)
+                self._call_fleet_rotation(recover_reading, self, mode)
             if resume_map:
                 logger.info('[战役续接] 跳过选关与入场，恢复原战役状态循环')
             elif self.campaign.is_in_map():
@@ -616,9 +625,11 @@ class CampaignRun(CampaignEvent, ShopStatus):
             try:
                 self.campaign._resume_after_restart = resume_map
                 from module.campaign.fleet_rotation import preflight_rotation
-                self.campaign._fleet_rotation_preflight = lambda battle: preflight_rotation(self, battle, mode)
+                self.campaign._fleet_rotation_preflight = lambda battle: self._call_fleet_rotation(
+                    preflight_rotation, self, battle, mode)
                 from module.campaign.fleet_training import after_battle_due
-                self.campaign._fleet_training_after_battle = lambda: after_battle_due(self, mode)
+                self.campaign._fleet_training_after_battle = lambda: self._call_fleet_rotation(
+                    after_battle_due, self, mode)
                 from module.campaign.multiple_sorties import multiple_sorties_count
                 batch_count = multiple_sorties_count(
                     self.config, remaining=self.config.StopCondition_RunCount,

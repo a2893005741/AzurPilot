@@ -424,6 +424,10 @@ class DeployParams(Params):
     values: dict[str, Any]
 
 
+class UpdateStatusParams(Params):
+    localOnly: StrictBool = False
+
+
 class CommitsParams(Params):
     """Git 提交记录查询参数模型。"""
     offset: StrictInt = Field(default=0, ge=0)

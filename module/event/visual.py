@@ -7,10 +7,13 @@ import numpy as np
 from module.base.button import Button
 from module.base.timer import Timer
 from module.campaign.campaign_base import CampaignBase
+from module.campaign.campaign_ui import ASIDE_SWITCH_20241219, ASIDE_SWITCH_20260326, MODE_SWITCH_20241219
+from module.event.assets import MAIN_GOTO_EVENT_20261216
 from module.exception import CampaignEnd, CampaignNameError, ScriptEnd
 from module.logger import logger
-from module.map.assets import FLEET_NUM_1, FLEET_NUM_2
-from module.ui.page import page_event, page_main
+from module.map.assets import FLEET_NUM_1, FLEET_NUM_2, WITHDRAW
+from module.ui.assets import CAMPAIGN_MENU_NO_EVENT
+from module.ui.page import page_campaign_menu, page_event
 from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 
@@ -66,10 +69,10 @@ class EventVisual(CampaignBase):
     """独立单局任务，普通活动图仍走 CampaignRun 的静态地图。"""
 
     def run_once(self):
-        """从当前活动页选择指定普通关卡，单次出击，不接管已在进行的战役。
+        """自动导航到指定普通活动关卡，单次出击，不接管已在进行的战役。
 
         Pages:
-            in: page_event 或 page_main
+            in: 任意可导航页面
             out: page_event，无法确认下一步时保留现场
         """
         name = self.config.Campaign_Name.strip().lower()
@@ -78,21 +81,19 @@ class EventVisual(CampaignBase):
             STAGE_ENTRANCE=['half', '20240725'], MAP_HAS_FLEET_STEP=True,
             MAP_HAS_SIREN=True, MAP_SIREN_TEMPLATE=[], MAP_SIREN_HAS_BOSS_ICON_SMALL=True,
             MAP_HAS_AMBUSH=False, MAP_HAS_MYSTERY=False, MAP_SWIPE_OPTIMIZE=False,
-            MAP_CLEAR_ALL_THIS_TIME=True,
+            MAP_CLEAR_ALL_THIS_TIME=True, MAP_CHAPTER_SWITCH_20241219=True, MAP_HAS_MODE_SWITCH=False,
         )
         try:
             if not re.fullmatch(r'[ab][1-3]|t[1-6]', name):
-                raise ScriptEnd('请填写当前可见的普通活动关卡 A1–B3 或 T1–T6')
+                raise ScriptEnd('请选择普通活动关卡 A1–B3 或 T1–T6')
             self.device.screenshot()
-            if self.ui_page_appear(page_main):
-                self.ui_ensure(page_event)
-            if not self.ui_page_appear(page_event) or self.appear(WAR_ARCHIVES_CAMPAIGN_CHECK, offset=(20, 20)):
-                raise ScriptEnd('请停在普通活动选关页，不接管其他页面或已开始的战役')
+            self._goto_visual_event()
+            entrance = self._entrance(name)
             if self.get_oil() < max(self.config.StopCondition_OilLimitHardFloor, self.config.StopCondition_OilLimit):
                 raise ScriptEnd('石油不足')
             if self.coin_limit_triggered():
                 raise ScriptEnd('达到物资上限')
-            self._sortie(name)
+            self._sortie(entrance)
         except ScriptEnd as exc:
             logger.warning(f'[视觉开荒] {exc}')
         finally:
@@ -100,26 +101,93 @@ class EventVisual(CampaignBase):
             # 本任务没有关卡断点，不能让调度器从未知画面自动发起第二局。
             self.config.Scheduler_Enable = False
 
+    def ui_additional(self, get_ship=True):
+        # 通用导航遇到撤退按钮会自动撤退。视觉任务不能接管导航途中恢复的其他战役。
+        if self.appear(WITHDRAW, offset=(30, 30)):
+            raise ScriptEnd('已有进行中的战役，不自动撤退')
+        return super().ui_additional(get_ship=get_ship)
+
+    def _on_event_page(self):
+        return self.ui_page_appear(page_event) and not self.appear(WAR_ARCHIVES_CAMPAIGN_CHECK, offset=(20, 20))
+
+    def _goto_visual_event(self):
+        """优先走已识别的首页快捷入口，其他活动通过出击菜单进入。
+
+        Pages:
+            in: 任意可导航页面
+            out: page_event
+        """
+        if self.is_in_map() or self.appear(WITHDRAW, offset=(30, 30)):
+            raise ScriptEnd('已有进行中的战役，不自动撤退')
+        if self._on_event_page():
+            return
+        if not self.ui_page_appear(page_campaign_menu):
+            self.ui_goto_main()
+            if self.appear_then_click(MAIN_GOTO_EVENT_20261216, offset=(15, 20), interval=3):
+                logger.info('[视觉开荒] 从主页活动横幅进入')
+                for _ in self.loop(skip_first=False, timeout=8):
+                    if self._on_event_page():
+                        return
+                    self.ui_additional()
+        # 不调用 is_event_entrance_available，避免一次试跑停掉其他活动任务。
+        self.ui_ensure(page_campaign_menu)
+        if self.appear(CAMPAIGN_MENU_NO_EVENT, offset=(20, 20)):
+            raise ScriptEnd('出击菜单未开放活动')
+        self.ui_goto(page_event)
+
+    def _select_tab(self, switch, target):
+        # 未选中的按钮匹配失败会留下偏移，点击前恢复原始位置。
+        button = switch.get_data(target)['click_button']
+        if self.get_interval_timer(button, interval=2).reached_and_reset():
+            logger.attr(switch.name, target)
+            button.clear_offset()
+            self.device.click(button)
+
     def _entrance(self, name):
-        """菱形内的进度/Clear 定位，右侧 OCR 必须命中原名，不使用 A/C 互换别名。"""
-        for image in self.loop(skip_first=False, timeout=5):
-            if not self.ui_page_appear(page_event):
+        """切到作战、目标篇章和普通难度，最终只接受当前截图中的同名菱形入口。
+
+        Pages:
+            in: page_event
+            out: page_event
+        """
+        part = 'part2' if name.startswith('b') else 'part1'
+        self._stage_mode_switch_phase = None
+        for image in self.loop(timeout=20):
+            if self._stage_mode_switch_phase:
+                if self.ui_additional():
+                    continue
+                entrance = self.campaign_switch_stage_mode(name)
+                if entrance and self._on_event_page() and self.campaign_chapter == name[0]:
+                    return entrance
+                continue
+            if not self._on_event_page():
+                self.ui_additional()
+                continue
+            if MODE_SWITCH_20241219.get(self) == 'story':
+                self._select_tab(MODE_SWITCH_20241219, 'combat')
+                continue
+            aside = ASIDE_SWITCH_20241219
+            if name.startswith('t') and ASIDE_SWITCH_20260326.appear(self):
+                aside = ASIDE_SWITCH_20260326
+            if aside.get(self) not in (part, 'unknown'):
+                self._select_tab(aside, part)
                 continue
             try:
                 self._get_stage_name(image)
-            except CampaignNameError:
+            except (IndexError, CampaignNameError):
                 continue
             if self.campaign_chapter == name[0] and name in self.stage_entrance:
                 return self.stage_entrance[name]
-        raise ScriptEnd(f'未找到 {name.upper()}，请确认普通模式和上/下篇')
+            # 如果只显示 C3，打开详情切普通，再从新画面识别 A3，不直接用 C3 出击。
+            self.campaign_switch_stage_mode(name)
+        raise ScriptEnd(f'未能确认普通活动关卡 {name.upper()}，停止出击')
 
-    def _sortie(self, name):
+    def _sortie(self, entrance):
         self.battle_count = 0
         self.hp_reset()
         self.lv_reset()
         self.boss_engaged = False
-        entrance = self._entrance(name)
-        logger.attr('视觉入口', (name, entrance.button))
+        logger.attr('视觉入口', (entrance.name, entrance.button))
         # 无刷新表，只预检各出击舰队的首战；后续由 combat_preparation 逐战检查。
         self.emotion.check_reduce(2 if self.fleet_boss_index == 2 else 1)
         try:

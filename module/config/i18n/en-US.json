@@ -88,7 +88,7 @@
     },
     "EventVisual": {
       "name": "Visual event clear (beta)",
-      "help": "No map file required. Open the normal event stage list, enter a visible stage (e.g. A3) and set fleet movement limits. Attempts one full clear, then disables this task."
+      "help": "Choose a normal stage (e.g. A3) and set fleet movement limits. Automatically opens the event, selects the chapter and normal difficulty, then attempts one full clear and stops. No map file required."
     },
     "Event": {
       "name": "Event Map-1",

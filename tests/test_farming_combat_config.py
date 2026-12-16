@@ -188,8 +188,13 @@ class TestFarmingEmotionConfig(unittest.TestCase):
                 self.assertTrue(emotion.is_ignore)
                 with patch('module.combat.emotion.current_time', return_value=start + timedelta(minutes=6)):
                     emotion.update()
-                self.assertEqual((44, 44), (emotion.fleet_1.lower, emotion.fleet_1.upper))
-                self.assertEqual((46, 46), (emotion.fleet_2.lower, emotion.fleet_2.upper))
+                if change == 'disabled':
+                    # 不换前排时为仅忽略模式，不启用心情账本（上游 ddf4def02），原记录保持不变。
+                    self.assertEqual((40, 40), (runner.campaign.config.Emotion_Fleet1Value,
+                                                runner.campaign.config.Emotion_Fleet2Value))
+                else:
+                    self.assertEqual((44, 44), (emotion.fleet_1.lower, emotion.fleet_1.upper))
+                    self.assertEqual((46, 46), (emotion.fleet_2.lower, emotion.fleet_2.upper))
                 self.assertEqual(runner.fleet_to_attack, 2 if 'fleet2_all' in order else 1)
                 emotion._check_reduce = Mock(return_value=(start, 1))
                 if change == 'disabled':

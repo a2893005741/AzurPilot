@@ -413,17 +413,17 @@ def recover_reading(runner, mode):
         out: 已知读取页面返回编队；其他页面不操作
     """
     config = runner.campaign.config
+    saved = config.cross_get(TRAINING_PATH, {})
+    # 只看是否登记过读取页面，不看功能开关：中断后即使关闭了培养和换船，也要先退出读取页面再选关。
+    if not (isinstance(saved, dict) and saved.get('reading')):
+        return
     if not rotation_allowed(runner.campaign, mode, runner.folder, runner.stage):
         return
-    if config.cross_get(ROTATION_PATH + '.Enabled', False) is not True and not goals(config):
-        return
-    saved = config.cross_get(TRAINING_PATH, {})
-    if isinstance(saved, dict) and saved.get('reading'):
-        manager = FleetManagement(config=config, device=runner.device)
-        if (config.cross_get(EQUIPMENT_PATH + '.Enabled', False) is True
-                and FleetRotationEquipment.pending(config)):
-            FleetRotationEquipment(manager)
-        FleetTrainingReader(manager).recover_page()
+    manager = FleetManagement(config=config, device=runner.device)
+    if (config.cross_get(EQUIPMENT_PATH + '.Enabled', False) is True
+            and FleetRotationEquipment.pending(config)):
+        FleetRotationEquipment(manager)
+    FleetTrainingReader(manager).recover_page()
 
 
 @notify_failure('培养换船失败', '本轮培养检查或换船未完成，保留原有恢复处理。')
@@ -503,8 +503,8 @@ def training_only(runner, battle, mode):
 def after_battle_due(runner, mode):
     from module.campaign.fleet_rotation import _required, morale_due
     config = runner.campaign.config
-    if (not rotation_allowed(runner.campaign, mode, runner.folder, runner.stage)
-            or (not goals(config) and config.cross_get(ROTATION_PATH + '.Enabled', False) is not True)):
+    if ((not goals(config) and config.cross_get(ROTATION_PATH + '.Enabled', False) is not True)
+            or not rotation_allowed(runner.campaign, mode, runner.folder, runner.stage)):
         return False
     rules = parse_rules(config.cross_get(ROTATION_PATH + '.Rules', '{}'))
     selected = {role: actual for role, actual in active_fleets(config).items()

@@ -31,7 +31,6 @@ from contextlib import suppress
 import inflection
 
 from module.base.timer import Timer
-from module.combat.assets import EXP_INFO_S, EXP_INFO_A, EXP_INFO_B, EXP_INFO_C, EXP_INFO_D
 from module.config.config import TaskEnd
 from module.config.utils import get_os_next_reset, get_os_reset_remain
 from module.exception import (
@@ -123,9 +122,11 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
             # 自律可能在地图重扫期间完成战斗；沿用 S 评价等待和经验页点击冷却。
             if self.handle_battle_status():
                 return False
-            if any(self.appear(button) for button in (EXP_INFO_S, EXP_INFO_A, EXP_INFO_B, EXP_INFO_C, EXP_INFO_D)):
+            exp_info = self._auto_search_exp_info_button()
+            if exp_info is not None:
                 # 点击冷却只限制操作频率，不能把仍可见的结算页当作未知地图。
-                self.handle_auto_search_exp_info()
+                if self.appear_then_click(exp_info, interval=self.battle_status_click_interval):
+                    self._clear_battle_status_s_timer()
                 return False
         return super()._update_view()
 

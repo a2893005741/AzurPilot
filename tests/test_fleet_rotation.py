@@ -11,10 +11,12 @@ from unittest.mock import Mock, patch
 
 from module.api.config_service import ConfigService
 from module.api.protocol import ApiError, ConfigChange
+from module.campaign.campaign_ocr import CampaignOcr
 from module.campaign.fleet_rotation import preflight_rotation
 from module.campaign.fleet_rotation_emotion import selected_morale
 from module.combat.emotion import Emotion
 from module.config.config import AzurLaneConfig
+from module.equipment.fleet_rotation import FleetRotationEquipment
 from module.exception import CampaignEnd, FleetManagementError, GameStuckError, ScriptEnd
 from module.handler.info_handler import InfoHandler
 from module.runtime.fleet_rotation import (ROTATION_PATH, begin_round, calibration_changes,
@@ -62,9 +64,10 @@ class RuleTests(unittest.TestCase):
         for task, mode, folder in (('Main', 'hard', 'campaign_main'), ('GemsFarming', 'normal', 'campaign_main'),
                                    ('WarArchives', 'normal', 'war_archives_20261022_cn'), ('OpsiDaily', 'normal', 'event_a')):
             self.assertFalse(supported(task, mode, folder))
-        for stage in ('c1', 'd3_3', 'ht2', 'ex', 'ex_ex'):
+        # 上游 ddf4def02 起裸 SP、EX SP 与 TH 也视为特别关，不使用港区普通编队。
+        for stage in ('c1', 'd3_3', 'ht2', 'th1', 'ex', 'ex_ex', 'sp', 'ex_sp'):
             self.assertFalse(supported('Event', 'normal', 'event_20261022_cn', stage))
-        for stage in ('sp', 'sp3', 'ex_sp'):
+        for stage in ('sp1', 'sp3'):
             self.assertTrue(supported('Event', 'normal', 'event_20261022_cn', stage))
 
     def test_calibration_keeps_unknown_as_unknown_and_does_not_map_hard_event_default_mode(self):
@@ -176,7 +179,10 @@ class RotationIntegrationTests(unittest.TestCase):
                                     'Main.Fleet.FleetOrder': 'fleet1_all_fleet2_standby'})
         self.config.set_record(Emotion_Fleet1Value=2, Emotion_Fleet2Value=150)
         self.campaign = SimpleNamespace(config=self.config, emotion=Emotion(self.config),
-                                        ensure_campaign_ui=Mock(), map_get_info=Mock())
+                                        ensure_campaign_ui=Mock(), map_get_info=Mock(),
+                                        map_is_hard_mode=False,
+                                        _campaign_separate_name=CampaignOcr._campaign_separate_name,
+                                        _campaign_name_is_hard=Mock(return_value=False))
         self.runner = SimpleNamespace(config=self.config, campaign=self.campaign, folder='campaign_main',
                                       stage='12-4', device=object())
         self.manager = Mock()
@@ -369,18 +375,17 @@ class RotationIntegrationTests(unittest.TestCase):
                 self.assertLess(self.config.Scheduler_NextRun - datetime.now(), timedelta(seconds=2))
                 self.assertFalse(self.runner._fleet_rotation_context['scanned'])
 
-    def test_task_ignore_mode_cannot_skip_training_calculation_in_either_switch_mode(self):
+    def test_task_ignore_mode_disables_training_rotation_in_either_switch_mode(self):
+        # 上游 ddf4def02：仅忽略模式只忽略出击警告，不启用心情账本，也不允许换船或培养。
         self.config.cross_set('Main.Emotion.Mode', 'ignore')
-        emotion = self.morale_policy(fixed=20)
-        self.assertTrue(emotion.is_calculate)
-        emotion.reduce(1)
-        self.assertEqual(148, emotion.training_lower(1))
-        emotion.check_reduce(1)
-        emotion = self.morale_policy(selected_only=False, fixed=20)
-        self.assertTrue(emotion.is_calculate)
-        self.assertFalse(emotion.is_ignore)
-        with self.assertRaises(ScriptEnd):
-            emotion.check_reduce(1)
+        for selected_only in (True, False):
+            with self.subTest(selected_only=selected_only):
+                emotion = self.morale_policy(selected_only=selected_only, fixed=20)
+                self.assertFalse(emotion.is_calculate)
+                self.assertTrue(emotion.is_ignore)
+                emotion.reduce(1)
+                emotion.check_reduce(1)
+                self.manager.rotate_slot.assert_not_called()
 
     def test_unknown_fixed_morale_does_not_block_known_training_or_its_consumption(self):
         emotion = self.morale_policy(fixed=None)
@@ -453,6 +458,7 @@ class RotationIntegrationTests(unittest.TestCase):
         job = {'1:4': {'fleet': 1, 'slot': 4}}
         self.config.cross_set(EQUIPMENT_PATH + '.State', job)
         with patch('module.campaign.fleet_rotation.FleetRotationEquipment') as equipment:
+            equipment.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
         equipment.assert_not_called()
         self.assertEqual(self.manager.rotate_slot.call_count, 3)
@@ -468,7 +474,8 @@ class RotationIntegrationTests(unittest.TestCase):
         equipment = Mock()
         equipment.clear_outgoing.side_effect = lambda fleet, slots: events.append(('clear', fleet, slots))
         equipment.apply_pending.side_effect = lambda: events.append('equip')
-        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment):
+        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment) as equipment_class:
+            equipment_class.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
         self.assertEqual(events, ['scan', ('clear', 1, [4, 5, 6]), ('swap', 4), ('swap', 5), ('swap', 6),
                                   'equip', 'home'])
@@ -479,7 +486,8 @@ class RotationIntegrationTests(unittest.TestCase):
                                     EQUIPMENT_PATH + '.State': {'1:4': {'fleet': 1, 'slot': 4}}})
         equipment = Mock()
         equipment.apply_pending.side_effect = lambda: self.config.cross_set(EQUIPMENT_PATH + '.State', {})
-        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment):
+        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment) as equipment_class:
+            equipment_class.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
         equipment.recover_page.assert_called_once()
         equipment.apply_pending.assert_called_once()
@@ -493,7 +501,8 @@ class RotationIntegrationTests(unittest.TestCase):
         equipment = Mock()
         equipment.clear_outgoing.side_effect = lambda *args: self.config.cross_set(EQUIPMENT_PATH + '.State', job)
         equipment.apply_pending.side_effect = FleetManagementError('装备失败')
-        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment):
+        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment) as equipment_class:
+            equipment_class.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             with self.assertRaises(FleetManagementError):
                 preflight_rotation(self.runner, 5, 'normal')
             self.assertEqual(self.config.cross_get(EQUIPMENT_PATH + '.State'), job)
@@ -510,8 +519,13 @@ class RotationIntegrationTests(unittest.TestCase):
         self.config.cross_set(EQUIPMENT_PATH + '.Enabled', True)
         self.live[1] = dict.fromkeys(range(1, 7), 150)
         with patch('module.campaign.fleet_rotation.FleetRotationEquipment') as equipment:
+            equipment.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
-        equipment.assert_not_called()
+        # 上游 ddf4def02 起扫描前先构造并校验装备码，但心情足够时不进入任何装备页面。
+        gear = equipment.return_value
+        gear.recover_page.assert_not_called()
+        gear.clear_outgoing.assert_not_called()
+        gear.apply_pending.assert_not_called()
 
     def test_pausing_rotation_still_finishes_equipment_for_previously_cleared_slots(self):
         self.config.cross_set(EQUIPMENT_PATH + '.Enabled', True)
@@ -521,7 +535,8 @@ class RotationIntegrationTests(unittest.TestCase):
             self.config.cross_set(ROTATION_PATH + '.Enabled', False)
             return result
         self.manager.rotate_slot.side_effect = pause
-        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment):
+        with patch('module.campaign.fleet_rotation.FleetRotationEquipment', return_value=equipment) as equipment_class:
+            equipment_class.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
         self.assertEqual(self.manager.rotate_slot.call_count, 1)
         equipment.clear_outgoing.assert_called_once_with(1, [4, 5, 6])
@@ -694,12 +709,14 @@ class RotationIntegrationTests(unittest.TestCase):
         self.config.cross_set('Main.Emotion.Mode', 'ignore')
         self.config.set_record(Emotion_Fleet1Value=150)
         self.live[1][4] = None
-        self.assertTrue(preflight_rotation(self.runner, 5, 'normal'))
+        # 仅忽略模式不允许换船（上游 ddf4def02），预检直接放行原任务。
+        self.assertFalse(preflight_rotation(self.runner, 5, 'normal'))
         self.manager.rotate_slot.assert_not_called()
         self.campaign.emotion.check_reduce(5)
 
     def test_ignore_calculation_mode_uses_fresh_measurement_instead_of_stale_healthy_value(self):
-        self.config.cross_set('Main.Emotion.Mode', 'ignore')
+        # 计算并忽略仍启用心情账本；仅忽略模式自上游 ddf4def02 起不再换船。
+        self.config.cross_set('Main.Emotion.Mode', 'calculate_ignore')
         self.config.set_record(Emotion_Fleet1Value=150)
         self.assertTrue(preflight_rotation(self.runner, 5, 'normal'))
         self.assertEqual(self.manager.rotate_slot.call_count, 3)

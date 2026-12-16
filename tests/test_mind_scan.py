@@ -402,7 +402,9 @@ class ScreenshotTests(unittest.TestCase):
         with patch.object(AlOcr, '_save_debug_image') as save:
             silent = recognize_cards(self.image)
             save.assert_not_called()
-            names = AlOcr(name='ppocr_v6', settings=OcrSettings('onnx', 'cpu', False, 'standard'))
+            # 上游 65b1d103a 起调试字图默认关闭，诊断读取器需显式开启。
+            names = AlOcr(name='ppocr_v6', settings=OcrSettings('onnx', 'cpu', False, 'standard'),
+                          save_debug_images=True)
             diagnostic = recognize_cards(self.image, name_ocr=names)
             self.assertGreater(save.call_count, 0)
         self.assertEqual([asdict(c) for c in silent], [asdict(c) for c in diagnostic])

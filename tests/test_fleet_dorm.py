@@ -20,6 +20,7 @@ from module.dorm.assets import (DORM_FLEET_CANCEL, DORM_FLEET_CHECK, DORM_FLEET_
                                DORM_FLEET_REST, DORM_FLEET_TRAIN, OCR_DORM_FLEET_AMOUNT)
 from module.dorm.fleet_rotation import (DORM_PATH, DormArrangeError, DormCounter, DormFleetScanner,
                                        DORM_SLOTS, FleetRotationDorm, rest_after_rotation, rest_fleet)
+from module.equipment.fleet_rotation import FleetRotationEquipment
 from module.exception import GameStuckError
 from module.ocr.al_ocr import AlOcr, OcrSettings
 from module.retire.assets import DOCK_CHECK, DOCK_SELECTED
@@ -540,6 +541,7 @@ class DormIntegrationTests(unittest.TestCase):
         case.config.cross_set('FleetInfo.FleetEquipment.Enabled', True)
         with patch('module.campaign.fleet_rotation.FleetRotationEquipment') as equipment, \
                 patch('module.dorm.fleet_rotation.FleetRotationDorm') as dorm:
+            equipment.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             equipment.return_value.apply_pending.side_effect = lambda: events.append('equipment')
             dorm.return_value.run.side_effect = lambda fleet: events.append(f'dorm:{fleet}')
             self.assertTrue(preflight_rotation(case.runner, 5, 'normal'))

@@ -641,5 +641,6 @@ class TestUpdaterForceUpdate(unittest.TestCase):
         with patch.dict(os.environ, {'AZURPILOT_ANDROID': '1'}):
             updater.check_update()
 
-        self.assertEqual(0, updater.state)
+        # 上游 17b0fe43a 起安卓宿主经 WS 更新器上报进度，运行时不再重置状态。
+        self.assertEqual('failed', updater.state)
         updater._check_update_thread.assert_not_called()

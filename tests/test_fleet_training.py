@@ -17,6 +17,7 @@ from module.campaign.fleet_training import after_battle_due, recover_reading
 from module.combat.emotion import Emotion
 from module.config.config import AzurLaneConfig
 from module.config.time_source import now
+from module.equipment.fleet_rotation import FleetRotationEquipment
 from module.exception import CampaignEnd, FleetManagementError, GameStuckError, ScriptEnd
 from module.os.ship_exp import ShipLevel
 from module.awaken.assets import OCR_SHIP_LEVEL
@@ -595,7 +596,9 @@ class TrainingIntegrationTests(unittest.TestCase):
         self.configure(mood=True)
         self.profile[self.names[1, 4]]['level'] = 120
         self.config.cross_set('FleetInfo.FleetEquipment.Enabled', True)
-        with patch('module.campaign.fleet_training.FleetRotationEquipment') as equipment:
+        with patch('module.campaign.fleet_training.FleetRotationEquipment') as equipment, \
+                patch('module.campaign.fleet_rotation.FleetRotationEquipment', new=equipment):
+            equipment.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             preflight_rotation(self.runner, 5, 'normal')
         equipment.return_value.clear_outgoing.assert_called_once_with(1, [4])
         equipment.return_value.apply_pending.assert_called_once()
@@ -796,7 +799,9 @@ class TrainingIntegrationTests(unittest.TestCase):
                                    EQUIPMENT_PATH + '.State': {'1:4': {'fleet': 1, 'slot': 4}}})
         self.read_calls.clear()
         self.inventory_calls.clear()
-        with patch('module.campaign.fleet_training.FleetRotationEquipment') as equipment:
+        with patch('module.campaign.fleet_training.FleetRotationEquipment') as equipment, \
+                patch('module.campaign.fleet_rotation.FleetRotationEquipment', new=equipment):
+            equipment.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             self.assertTrue(preflight_rotation(self.runner, 5, 'normal'))
         equipment.return_value.recover_page.assert_called_once()
         equipment.return_value.apply_pending.assert_called_once()

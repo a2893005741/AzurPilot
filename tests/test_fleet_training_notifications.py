@@ -10,6 +10,7 @@ from module.campaign.fleet_rotation import preflight_rotation
 from module.campaign.fleet_training_notify import notify_event, notify_failure
 from module.config.config import TaskEnd
 from module.dorm.fleet_rotation import DormArrangeError, FleetRotationDorm
+from module.equipment.fleet_rotation import FleetRotationEquipment
 from module.exception import FleetManagementError, GameStuckError, ScriptEnd
 import tests.test_fleet_training as training_cases
 import tests.test_fleet_equipment as equipment_cases
@@ -249,7 +250,9 @@ class FleetTrainingNotificationTests(unittest.TestCase):
         gear = case.handler
         gear.config = self.config
         gear._code_apply = Mock(side_effect=[True, False])
-        with patch('module.campaign.fleet_training.FleetRotationEquipment', return_value=gear):
+        with patch('module.campaign.fleet_training.FleetRotationEquipment', return_value=gear) as equipment_class, \
+                patch('module.campaign.fleet_rotation.FleetRotationEquipment', new=equipment_class):
+            equipment_class.pending = FleetRotationEquipment.pending  # 保留真实的待恢复记录校验
             with self.assertRaises(FleetManagementError):
                 preflight_rotation(self.case.runner, 5, 'normal')
         events = self.drain()

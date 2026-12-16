@@ -69,10 +69,16 @@ class CampaignEmotionRestartTests(unittest.TestCase):
                         patch.object(campaign_source, 'logger', QuietLogger()):
                     runner._run('2-4', total=runs)
                     emotion.update()
-                expected = 150 if mode == 'ignore' else 150 - runs * per_battle
-                fleet = emotion.public_fleet if public else emotion.fleet_1
-                self.assertEqual((expected, expected), (fleet.lower, fleet.upper))
-                self.assertEqual(expected, fleet.value)
+                if mode == 'ignore':
+                    # 仅忽略模式不启用心情账本（上游 ddf4def02）：不推进、不写回，原记录保持不变。
+                    prefix = 'PublicEmotion_Fleet' if public else 'Emotion_Fleet1'
+                    self.assertEqual(150, getattr(ledger, prefix + 'Value'))
+                    self.assertEqual(0, ledger.saves)
+                else:
+                    expected = 150 - runs * per_battle
+                    fleet = emotion.public_fleet if public else emotion.fleet_1
+                    self.assertEqual((expected, expected), (fleet.lower, fleet.upper))
+                    self.assertEqual(expected, fleet.value)
                 self.assertEqual(runs, campaign.run.call_count)
                 self.assertEqual(runs, runner.run_count)
                 config.task_call.assert_not_called()

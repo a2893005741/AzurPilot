@@ -157,7 +157,7 @@ class EventVisual(CampaignBase):
                 if self.ui_additional():
                     continue
                 entrance = self.campaign_switch_stage_mode(name)
-                if entrance and self._on_event_page() and self.campaign_chapter == name[0]:
+                if entrance is not None and self._on_event_page():
                     return entrance
                 continue
             if not self._on_event_page():
@@ -176,7 +176,8 @@ class EventVisual(CampaignBase):
                 self._get_stage_name(image)
             except (IndexError, CampaignNameError):
                 continue
-            if self.campaign_chapter == name[0] and name in self.stage_entrance:
+            # 普通和困难入口可以混排，A3、C2、C1 同屏时不能按多数前缀 C 排除 A3。
+            if name in self.stage_entrance:
                 return self.stage_entrance[name]
             # 如果只显示 C3，打开详情切普通，再从新画面识别 A3，不直接用 C3 出击。
             self.campaign_switch_stage_mode(name)

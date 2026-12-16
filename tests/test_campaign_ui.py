@@ -51,6 +51,20 @@ class TestCampaignUI(unittest.TestCase):
         ui.campaign_ensure_aside_20241219.assert_called_once_with('part2')
         ui.campaign_ensure_chapter.assert_called_once_with('d')
 
+    def test_visual_clear_accepts_exact_stage_on_mixed_difficulty_page(self):
+        from module.event.visual import EventVisual
+
+        ui = object.__new__(EventVisual)
+        ui.device = Mock(image=self._fixture('stage_list'))
+        ui.loop = Mock(return_value=iter([ui.device.image]))
+        ui._on_event_page = Mock(return_value=True)
+        ui._get_stage_name = Mock()
+        ui.campaign_chapter = 'c'
+        ui.stage_entrance = {name: Mock() for name in ('a3', 'c2', 'c1')}
+
+        self.assertIs(ui._entrance('a3'), ui.stage_entrance['a3'])
+        ui.device.click.assert_not_called()
+
     def test_missing_normal_stage_switches_from_hard_detail(self):
         ui = object.__new__(CampaignUI)
         ui.config = Mock(MAP_CHAPTER_SWITCH_20241219=True, MAP_HAS_MODE_SWITCH=False)

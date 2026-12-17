@@ -38,10 +38,13 @@ SCAN_DIRS = ("module", "deploy")
 CAMPAIGN_DIR = "campaign"
 
 # 平台专属模块：当前平台不适用时跳过（不入白名单，避免误报）。
-# 以下模块依赖 Windows 注册表（winreg）等，仅在 Windows 上可用。
+# 以下模块依赖 Windows API（winreg、pywin32 等），仅在 Windows 上可用。
 _WINDOWS_ONLY_MODULES = {
+    "module.device.platform.display_guard",
     "module.device.platform.emulator_windows",
     "module.device.platform.platform_windows",
+    "module.device.platform.windows_display",
+    "module.device.platform.windows_gl",
     "deploy.adb",
     "deploy.emulator",
     "deploy.install.emulator_windows",

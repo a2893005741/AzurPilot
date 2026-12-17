@@ -29,6 +29,12 @@ export const languages: Record<Language, string> = {
 }
 
 const zhCN = {
+  'config.replace': "更新已有配置",
+  'config.replaceTarget': "选择要更新的已停止实例",
+  'config.replaceHint': "此操作会替换 {name} 的 JSON（包括模拟器连接和普通任务），并先备份原文件。独立的增强调度方案不变。",
+  'config.replaceConfirm': "备份并覆盖",
+  'config.replaced': "已更新 {name}，备份在 config/{backup}",
+  'config.replaceEmpty': "没有可更新的已停止实例",
   'table.horizontalScroll': '横向滚动表格',
   'nav.plugins': "插件",
   'plugins.installed': "已安装插件",
@@ -589,6 +595,12 @@ export type UiKey = keyof typeof zhCN
 export type UiTranslator = (key: UiKey, params?: TranslationParams) => string
 
 const enUS: Record<UiKey, string> = {
+  'config.replace': "Update existing config",
+  'config.replaceTarget': "Select a stopped instance to update",
+  'config.replaceHint': "This replaces the JSON for {name}, including emulator connection and ordinary tasks, after backing up the old file. The separate advanced schedule is unchanged.",
+  'config.replaceConfirm': "Back up and replace",
+  'config.replaced': "Updated {name}. Backup: config/{backup}",
+  'config.replaceEmpty': "No stopped instances to update",
   'table.horizontalScroll': 'Scroll table horizontally',
   'stats.autoBucket': 'Large dataset: the chart is aggregated at the “{bucket}” interval. Latest, change, extremes and record count still use every raw record; narrow the time range for finer detail.',
   'stats.rawLoading': 'Loading raw records…',
@@ -753,6 +765,12 @@ const enUS: Record<UiKey, string> = {
 }
 
 const jaJP: Record<UiKey, string> = {
+  'config.replace': "既存の設定を更新",
+  'config.replaceTarget': "更新する停止中のインスタンスを選択",
+  'config.replaceHint': "元のファイルを保存してから、エミュレーター接続と通常タスクを含む {name} の JSON を置き換えます。拡張スケジュールは変更されません。",
+  'config.replaceConfirm': "バックアップして置き換え",
+  'config.replaced': "{name} を更新しました。バックアップ：config/{backup}",
+  'config.replaceEmpty': "更新できる停止中のインスタンスがありません",
   'table.horizontalScroll': '表を横にスクロール',
   'stats.autoBucket': 'データが多いため、グラフは{bucket}で集計しています。最新値・変化・最大最小・元記録数はすべての元記録から計算されます。期間を短くすると細かく表示できます。',
   'stats.rawLoading': '元記録を読み込み中…',
@@ -977,6 +995,12 @@ const jaJP: Record<UiKey, string> = {
 }
 
 const zhTW: Record<UiKey, string> = {
+  'config.replace': "更新既有設定",
+  'config.replaceTarget': "選擇要更新的已停止實例",
+  'config.replaceHint': "會先備份原始檔案，再取代 {name} 的 JSON（包括模擬器連線與一般任務）。獨立的增強排程方案不變。",
+  'config.replaceConfirm': "備份並覆蓋",
+  'config.replaced': "已更新 {name}，備份位於 config/{backup}",
+  'config.replaceEmpty': "沒有可更新的已停止實例",
   'table.horizontalScroll': '水平捲動表格',
   'stats.autoBucket': '資料較多，曲線已按{bucket}彙總；最新值、變化、最值與原始記錄筆數仍依全部原始記錄計算，縮短起訖時間可查看更細粒度。',
   'stats.rawLoading': '正在載入原始記錄…',

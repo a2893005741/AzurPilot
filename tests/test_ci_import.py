@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from dev_tools.import_smoke_test import import_in_subprocess
+from dev_tools.import_smoke_test import import_in_subprocess, platform_skip
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
@@ -84,7 +84,17 @@ class TestEntryPointImports(unittest.TestCase):
 
 
 class TestImportSmokeRunner(unittest.TestCase):
-    """冒烟扫描器必须隔离并行子进程的日志文件。"""
+    """冒烟扫描器按平台筛选，并隔离并行子进程的日志文件。"""
+
+    def test_windows_display_modules_are_skipped_only_off_windows(self):
+        from unittest.mock import patch
+
+        for name in ("display_guard", "windows_display", "windows_gl"):
+            module = f"module.device.platform.{name}"
+            for platform, skipped in (("linux", True), ("darwin", True), ("win32", False)):
+                with self.subTest(module=module, platform=platform), patch("sys.platform", platform):
+                    self.assertEqual(platform_skip(module), skipped)
+                    self.assertFalse(platform_skip("module.device.platform.platform_base"))
 
     def test_awaken_assets_imports_without_log_collision(self):
         ok, error = import_in_subprocess("module.awaken.assets", timeout=30)
@@ -156,16 +166,22 @@ class TestProcessIsolation(unittest.TestCase):
             f"独立 MCP 进程隔离被破坏：{proc.stderr[-500:]}",
         )
 
-    def test_webui_app_does_not_load_ocr(self):
-        # 创建完整 WebUI app（挂载 module.mcp.server_sse）后，
-        # module.ocr.al_ocr / rapidocr 不得被加载进同一进程。
+    def test_webui_app_loads_mcp_only_on_request_without_loading_ocr(self):
+        # Use a rejected SSE request to exercise the actual MCP route without opening a stream.
         code = (
             "import sys\n"
+            "from starlette.testclient import TestClient\n"
             "from module.api import app as webui_app\n"
-            "application = webui_app.create_app(password='', manage_runtime=False)\n"
-            "assert 'module.mcp.server_sse' in sys.modules, 'module.mcp.server_sse 应已加载'\n"
-            "assert 'module.ocr.al_ocr' not in sys.modules, 'OCR 不得加载进 WebUI 进程'\n"
-            "assert 'rapidocr' not in sys.modules, 'rapidocr 不得加载进 WebUI 进程'\n"
+            "application = webui_app.create_app(password='smoke-test', manage_runtime=False)\n"
+            "client = TestClient(application)\n"
+            "assert client.get('/healthz').status_code == 200\n"
+            "assert 'module.mcp.server_sse' not in sys.modules, 'WebUI eagerly loaded MCP'\n"
+            "assert 'module.ocr.al_ocr' not in sys.modules, 'WebUI eagerly loaded OCR'\n"
+            "assert 'rapidocr' not in sys.modules, 'WebUI eagerly loaded rapidocr'\n"
+            "assert client.get('/mcp/sse').status_code == 401, 'MCP SSE did not require credentials'\n"
+            "assert 'module.mcp.server_sse' in sys.modules, 'First MCP request did not load the server'\n"
+            "assert 'module.ocr.al_ocr' not in sys.modules, 'MCP request loaded OCR into WebUI'\n"
+            "assert 'rapidocr' not in sys.modules, 'MCP request loaded rapidocr into WebUI'\n"
         )
         proc = _run_py(code)
         self.assertEqual(

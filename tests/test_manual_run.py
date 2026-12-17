@@ -42,6 +42,7 @@ class ManualRunTests(unittest.TestCase):
         self.apply(self.program(task='Research'))
         self.runtime.load_program()
         self.runtime.fault = '旧程序已停止'
+        self.runtime.fault_retry_at = self.time + timedelta(minutes=5)
         self.request()
         self.script.config.task_delay(target=self.time + timedelta(days=1), task='Main')
         self.assertEqual(self.runtime.next_task(), 'Main')

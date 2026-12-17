@@ -303,6 +303,7 @@ export interface Results {
   'instances.importable': Array<{name: string; modified: number}>
   'instances.importConfig': {name: string}
   'instances.delete': {deleted: string}
+  'config.replace': {backup: string}
   'config.get': Config
   'config.patch': Config
   'fleetTraining.reset': Config

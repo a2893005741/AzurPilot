@@ -24,11 +24,13 @@ from module.combat.assets import (
     OPTS_INFO_D,
 )
 from module.exception import CampaignEnd, GameStuckError, GameTooManyClickError
+from module.handler.assets import POPUP_CANCEL, POPUP_CONFIRM
 from module.os.camera import WALK_COUNTER_AREA
 from module.os.fleet import BossFleet, OSFleet
 from module.os.map import OSMap
 from module.os_combat.combat import Combat
 from module.os_handler.assets import (
+    ASH_POPUP_CHECK,
     AUTO_SEARCH_OS_MAP_OPTION_OFF,
     AUTO_SEARCH_OS_MAP_OPTION_OFF_DISABLED,
     AUTO_SEARCH_OS_MAP_OPTION_ON,
@@ -611,6 +613,34 @@ class TestAutoSearchRetryBudgetScope(unittest.TestCase):
                 self.assertEqual(handler.os_auto_search_daemon(), int(progress == 'combat'))
                 self.assertTrue(progressed)
                 self.assertGreater(self.clock.now - started, 300)
+
+    def test_beacon_cancel_cooldown_never_confirms_the_same_popup(self):
+        handler = self.make_map()
+        del handler.handle_map_event
+        handler.appear.side_effect = lambda button, **kw: button in (ASH_POPUP_CHECK, POPUP_CONFIRM, POPUP_CANCEL)
+        handler.handle_popup_cancel = Mock(side_effect=[True, False])
+        self.assertTrue(handler.handle_map_event())
+        self.assertTrue(handler.ash_popup_canceled)
+        self.assertFalse(handler.handle_map_event())
+        handler.device.click.assert_not_called()
+
+    def test_strategic_stall_retries_once_then_keeps_original_deadline(self):
+        handler = self.make_map(state=AUTO_SEARCH_OS_MAP_OPTION_ON)
+        handler.config.OpsiGeneral_AutoSearchTimeLimit = 3
+        handler.device.image = BLANK_IMAGE
+        handler.walk_counter_visible = Mock(return_value=False)
+
+        def frames():
+            for i in range(185):
+                handler.state = AUTO_SEARCH_OS_MAP_OPTION_OFF if i == 85 else AUTO_SEARCH_OS_MAP_OPTION_ON
+                yield
+                self.clock.now += 1
+
+        handler.loop = frames
+        with self.assertRaisesRegex(GameStuckError, '自律寻敌卡死'):
+            handler.os_auto_search_daemon(strategic=True)
+        self.assertEqual([c.args[0] for c in handler.device.click.call_args_list],
+                         [AUTO_SEARCH_OS_MAP_OPTION_ON, AUTO_SEARCH_OS_MAP_OPTION_OFF])
 
     def test_stationary_walk_counter_needs_a_readable_digit(self):
         for counter in ('7', ''):

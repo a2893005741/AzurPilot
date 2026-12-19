@@ -1,7 +1,9 @@
 """伏击和空袭处理器。处理地图探索中的伏击回避/迎击和空袭等待。"""
 
+import cv2
+
 from module.base.timer import Timer
-from module.base.utils import get_color, red_overlay_transparency
+from module.base.utils import color_mask, get_color, red_overlay_transparency
 from module.combat.combat import Combat
 from module.handler.assets import *
 from module.handler.info_handler import info_letter_preprocess
@@ -170,11 +172,26 @@ class AmbushHandler(Combat):
         """
         if not self.config.MAP_HAS_FLEET_STEP:
             return False
-        if not self.info_bar_count():
-            return False
-
-        image = info_letter_preprocess(self.image_crop(INFO_BAR_DETECT, copy=False))
-        if TEMPLATE_MAP_WALK_OUT_OF_STEP.match(image):
+        if self.info_bar_count():
+            image = info_letter_preprocess(self.image_crop(INFO_BAR_DETECT, copy=False))
+            matched = TEMPLATE_MAP_WALK_OUT_OF_STEP.match(image)
+        else:
+            # 提示条收展时文字只在水平方向缩放。用居中的蓝色顶边还原宽度，
+            # 仅在步数提示识别中处理，避免影响全局信息栏计数。
+            left, _, right, _ = INFO_BAR_AREA.area
+            _, top, _, bottom = INFO_BAR_DETECT.area
+            full_width = right - left
+            edge = self.image_crop((left, 290, right, 292), copy=False)
+            line = color_mask(edge, (107, 158, 255), threshold=15)
+            x, _, width, _ = cv2.boundingRect(line)
+            if not full_width // 2 <= width < full_width or abs(2 * x + width - full_width) > 4:
+                return False
+            if cv2.countNonZero(line) < width:
+                return False
+            region = self.image_crop((left + x, top, left + x + width, bottom), copy=False)
+            image = cv2.resize(info_letter_preprocess(region), (full_width, bottom - top), interpolation=cv2.INTER_CUBIC)
+            matched = TEMPLATE_MAP_WALK_OUT_OF_STEP.match(image, similarity=0.78, direct_match=True)
+        if matched:
             logger.warning('[地图-伏击] 舰队步数不足')
             self.handle_info_bar()
             return True

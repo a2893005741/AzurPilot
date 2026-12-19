@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from module.cloud.catalog import TemplateCatalog, map_items
+from module.cloud.catalog import TemplateCatalog, TemplateSignatureError, map_items
 from module.cloud.files import config_transaction, read_json, write_json
 from module.cloud.protocol import CloudError, ITEM_ID, PublicAPI
 from module.logger import logger
@@ -34,6 +34,7 @@ class CloudService:
         self._stop, self._wake = threading.Event(), threading.Event()
         self._thread = None
         self._next_sync = self._next_attempt = 0
+        self._signature_retry_at = 0
         self._failures = 0
         self._lock_path = self.root / 'state.json'
         options = {'public_key': public_key} if public_key else {}
@@ -313,10 +314,15 @@ class CloudService:
                     self._register()
                 except Exception as error:
                     errors.append(error)
-                if time.monotonic() >= self._next_sync:
+                if time.monotonic() >= max(self._next_sync, self._signature_retry_at):
                     try:
                         self.catalog.sync()
                         self._next_sync = time.monotonic() + 300
+                    except TemplateSignatureError:
+                        # 新图标登记会提前请求刷新，不能让它绕过签名失败的独立退避。
+                        self._signature_retry_at = time.monotonic() + 3600
+                        logger.warning('[云端统计] 模板签名不匹配，拒绝更新，1 小时后重试。'
+                                       '请核对发布签名与客户端公钥。已识别的记录继续上传。')
                     except Exception as error:
                         errors.append(error)
                 try:

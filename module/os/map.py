@@ -53,6 +53,7 @@ from module.os.fleet import OSFleet, BossFleet
 from module.os.globe_camera import GlobeCamera
 from module.os.globe_operation import RewardUncollectedError
 from module.os.map_event_resume import MapEventResumeMixin
+from module.os_ash.assets import ASH_SHOWDOWN
 from module.os_handler.assets import (
     AUTO_SEARCH_OS_MAP_OPTION_OFF,
     AUTO_SEARCH_OS_MAP_OPTION_OFF_DISABLED,
@@ -71,7 +72,7 @@ from module.statistics.opsi_runtime import (
     record_siren_research_device,
     start_meow_search_timer,
 )
-from module.ui.assets import GOTO_MAIN
+from module.ui.assets import BACK_ARROW, GOTO_MAIN
 from module.ui.page import page_os
 
 
@@ -1149,6 +1150,9 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
         self.hp_reset()
         auto_search_time_limit_timer = Timer(self.config.OpsiGeneral_AutoSearchTimeLimit * 60, count=1).start()
         walk_counter_timer = Timer(60, count=60)
+        counter_check = Timer(15, count=3)
+        no_counter_timer = Timer(75)
+        retried_search = False
         watching_walk_counter = False
         for _ in self.loop():
             was_watching_walk_counter = watching_walk_counter
@@ -1159,6 +1163,14 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
                 raise RequestHumanTakeover
             self.handle_background_coin_interrupt(drop=drop)
             in_map = self.is_in_map()
+            reward_appear = self.appear(AUTO_SEARCH_REWARD, offset=(50, 50))
+            # 仅在海域自动搜索中纠正误入，正常信标任务仍由 META 页面自己处理。
+            if not in_map and not reward_appear and self.appear(ASH_SHOWDOWN, offset=(30, 30)):
+                if self.appear_then_click(BACK_ARROW, offset=(30, 30), interval=3):
+                    logger.info('[大世界-搜索] 误入信标选择页，返回海域继续搜索')
+                    self.ash_popup_canceled = True
+                    unlock_check_timer.reset()
+                continue
             if in_map:
                 self.device.stuck_record_clear()
                 if not success:
@@ -1189,7 +1201,6 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
             ):
                 # 只把本次守护循环已确认开启后的奖励当作正常收尾。
                 self._os_auto_search_started = True
-            reward_appear = self.appear(AUTO_SEARCH_REWARD, offset=(50, 50))
             if self.handle_os_auto_search_map_option(drop=drop, enable=success):
                 unlock_checked = True
                 # 发送点击不代表游戏已经响应，持续重试仍需受自律时限保护。
@@ -1221,6 +1232,7 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
                 if interrupt_confirm:
                     self.interrupt_auto_search(goto_main=False, drop=drop)
                 result = self.auto_search_combat(drop=drop)
+                retried_search = False
                 if result:
                     finished_combat += 1
                 elif self.config.task.command != "OpsiHazard1Leveling":
@@ -1247,10 +1259,28 @@ class OSMap(MapEventResumeMixin, OSFleet, Map, GlobeCamera, StorageHandler, Stra
                 continue
             if not was_watching_walk_counter:
                 self.walk_counter_changed(reset=True)
+                no_counter_timer.reset()
+                counter_check.reset()
             watching_walk_counter = True
-            if self.walk_counter_changed() is not False:
+            changed = self.walk_counter_changed()
+            if changed is not False:
                 walk_counter_timer.reset()
-            elif walk_counter_timer.reached_and_reset() and self.walk_counter_visible():
+            check_walk = changed is False and walk_counter_timer.reached_and_reset()
+            # 背景动画也会改变计数区域，计划作战单独抽查是否仍有移动数字。
+            check_strategy = strategic and not retried_search and counter_check.reached_and_reset()
+            if not (check_walk or check_strategy):
+                continue
+            visible = self.walk_counter_visible()
+            if visible:
+                no_counter_timer.reset()
+            stalled = check_walk and visible
+            if strategic and not retried_search and (stalled or no_counter_timer.reached()):
+                logger.warning('[大世界-搜索] 计划作战长时间没有移动，尝试重开自律寻敌')
+                self.device.click(AUTO_SEARCH_OS_MAP_OPTION_ON)
+                retried_search = True
+                watching_walk_counter = False
+                continue
+            if stalled:
                 raise GameStuckError('自律寻敌移动计数长时间未变化')
 
         return finished_combat

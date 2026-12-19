@@ -14,7 +14,7 @@
 from module.base.decorator import Config, cached_property
 from module.campaign.campaign_ui import CampaignUI
 from module.combat.auto_search_combat import AutoSearchCombat
-from module.exception import CampaignEnd, MapEnemyMoved, ScriptEnd, ScriptError
+from module.exception import CampaignEnd, MapEnemyMoved, MapWalkError, ScriptEnd, ScriptError
 from module.handler.assets import AUTO_SEARCH_MAP_OPTION_OFF, AUTO_SEARCH_MAP_OPTION_ON
 from module.logger import logger
 from module.map.map import Map
@@ -185,6 +185,12 @@ class CampaignBase(CampaignUI, Map, AutoSearchCombat):
             try:
                 result = self.battle_function()
                 break
+            except MapWalkError as error:
+                if str(error) != 'walk_out_of_step' or not self.config.Error_HandleError:
+                    raise
+                logger.warning('[战役-基础] 逐格重算后仍超出移动范围，撤退中')
+                self.withdraw()
+                return False
             except MapEnemyMoved:
                 if self.battle_count > prev:
                     result = True

@@ -6,6 +6,8 @@ from typing import Iterable, Union
 
 # 其他进程正在读写时的最大重试次数，仅在 Windows 上生效
 WINDOWS_MAX_ATTEMPT = 5
+# 替换配置时，读者可能仍持有旧文件。共享冲突允许重试约 3.55 秒。
+WINDOWS_REPLACE_ATTEMPTS = 8
 # 重试之间的基础等待时间（秒）
 WINDOWS_RETRY_DELAY = 0.05
 IS_WINDOWS = os.name == 'nt'
@@ -94,16 +96,16 @@ def replace_tmp(tmp: str, file: str):
     if IS_WINDOWS:
         # Windows 上其他进程正在读取时会抛出 PermissionError
         last_error = None
-        for attempt in range(WINDOWS_MAX_ATTEMPT):
+        for attempt in range(WINDOWS_REPLACE_ATTEMPTS):
             try:
                 # 原子操作
                 os.replace(tmp, file)
                 return
             except PermissionError as e:
                 last_error = e
-                delay = windows_attempt_delay(attempt)
-                time.sleep(delay)
-                continue
+                if attempt + 1 == WINDOWS_REPLACE_ATTEMPTS:
+                    break
+                time.sleep(min(windows_attempt_delay(attempt), 1.0))
             except FileNotFoundError:
                 # 临时文件被意外删除
                 raise

@@ -112,6 +112,7 @@ class AzurLaneAutoScript:
         self.consecutive_game_stuck = 0
         self.consecutive_game_not_running = 0
         self.consecutive_adb_offline = 0
+        self._last_offline_frame = None
         # 未预期异常连续计数，先重启游戏，连续多次才重启模拟器
         self.consecutive_unexpected_error = 0
         # ScriptError 连续计数，达到阈值后退出（代码 bug 重试无意义）
@@ -1680,7 +1681,15 @@ class AzurLaneAutoScript:
                 action='确认模拟器进程和 ADB 服务正常；连续失败时检查端口、代理和模拟器保活设置。',
                 exc=e,
             )
-            self.save_error_log()
+            # 离线期间设备可能一直保留同一张旧截图。保留首次现场，后续只记运行日志。
+            device = self.__dict__.get('device')
+            history = device.__dict__.get('screenshot_deque') if device is not None else None
+            frame_time = history[-1]['time'] if history else None
+            if frame_time is None or frame_time != self._last_offline_frame:
+                self.save_error_log()
+                self._last_offline_frame = frame_time
+            else:
+                logger.warning(f'[AzurPilot] 设备仍离线，沿用 {frame_time} 的故障现场')
             self._check_sensitive_exit(command, e)
             # 始终尝试重启模拟器，即使失败也不退出
             self._try_restart_emulator(notify_offline=True)

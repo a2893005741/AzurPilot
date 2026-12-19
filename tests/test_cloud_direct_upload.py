@@ -373,6 +373,27 @@ def test_non_8bit_png_is_rejected_before_matching():
         decode_icon(png)
 
 
+def test_bad_release_signature_only_delays_catalog_and_can_recover(release):
+    queue, api, _ = service(release)
+    _, _, _, routes, publish, _, _ = release
+    url = api.cdn + '/latest.json'
+    pointer = json.loads(routes[url])
+    pointer['signature'] = base64.b64encode(b'0' * 64).decode()
+    routes[url] = json.dumps(pointer).encode()
+    assert queue.drain_once()
+    assert queue.catalog.revision == 0
+    publish(2)
+    queue.enqueue(record())
+    api.submit = Mock(return_value={'schema_version': 3, 'results': [
+        {'record_id': 'record-0001', 'status': 'accepted'}]})
+    assert queue.drain_once()
+    api.submit.assert_called_once()
+    assert queue.catalog.revision == 0
+    queue._signature_retry_at = 0
+    assert queue.drain_once()
+    assert queue.catalog.revision == 2
+
+
 def test_cdn_failure_does_not_block_known_statistics(release):
     queue, api, image = service(release)
     queue.enqueue(record())

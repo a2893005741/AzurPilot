@@ -512,6 +512,12 @@ class Device(Screenshot, Control, AppControl, Input):
             for timer_obj, limit in overrides:
                 timer_obj.limit = limit
 
+    def _app_running_after_stall(self):
+        # 本地模拟器的 agent 可能正在自恢复，不能再通过它判断是否离线。
+        if self.serial.startswith(('emulator-', '127.0.0.1:')):
+            return self.app_is_running_bounded(timeout=5, report_offline=True)
+        return self.app_is_running()
+
     def _check_image_stuck(self):
         """检查截图是否长时间处于静止未变化状态。
 
@@ -531,7 +537,7 @@ class Device(Screenshot, Control, AppControl, Input):
                 show_function_call()
                 logger.warning(f'[设备-卡死] 截图超过 {self._stuck_image_timer.limit}s 未变化')
                 self.stuck_record_clear()
-                if self.app_is_running():
+                if self._app_running_after_stall():
                     raise GameStuckError('[设备-卡死] 截图未变化')
                 else:
                     raise GameNotRunningError('[设备-卡死] 游戏已退出')
@@ -561,7 +567,7 @@ class Device(Screenshot, Control, AppControl, Input):
         logger.warning(f'[设备-卡死] 等待中: {self.detect_record}')
         self.stuck_record_clear()
 
-        if self.app_is_running():
+        if self._app_running_after_stall():
             raise GameStuckError('[设备-卡死] 等待时间过长')
         else:
             raise GameNotRunningError('[设备-卡死] 游戏已退出')

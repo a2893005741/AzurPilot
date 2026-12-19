@@ -302,6 +302,14 @@ class Adb(Connection):
         Note:
             reset_uiautomator 函数依赖此方法，因此不能在此使用 jsonrpc。
         """
+        package = self._query_foreground_package()
+        if not package:
+            raise OSError("Couldn't get focused app")
+        return package
+
+    def _query_foreground_package(self, timeout=None):
+        """单次查询前台包名，不做重连重试，设备未提供焦点时返回 None。"""
+        shell = self.adb_shell if timeout is None else partial(self.adb_shell, timeout=timeout)
         # 相关 issue: https://github.com/openatx/uiautomator2/issues/200
         # $ adb shell dumpsys window windows
         # 输出示例:
@@ -313,13 +321,13 @@ class Adb(Connection):
         _focusedRE = re.compile(
             r'mCurrentFocus=Window{.*\s+(?P<package>[^\s]+)/(?P<activity>[^\s]+)\}'
         )
-        m = _focusedRE.search(self.adb_shell(['dumpsys', 'window', 'windows']))
+        m = _focusedRE.search(shell(['dumpsys', 'window', 'windows']))
         if m:
             return m.group('package')
 
         # MuMu / Android 12 不一定在 window windows 中报告焦点；activity top
         # 会列出后台任务，最后一项并不代表前台，必须先读取实际 resumed activity。
-        output = self.adb_shell(['dumpsys', 'activity', 'activities'])
+        output = shell(['dumpsys', 'activity', 'activities'])
         for field in ('topResumedActivity', 'mResumedActivity'):
             resumed = re.search(
                 rf'^\s*{field}\s*[=:]\s*ActivityRecord\{{\S+\s+\S+\s+([^/\s]+)/',
@@ -331,14 +339,12 @@ class Adb(Connection):
         _activityRE = re.compile(
             r'ACTIVITY (?P<package>[^\s]+)/(?P<activity>[^/\s]+) \w+ pid=(?P<pid>\d+)'
         )
-        output = self.adb_shell(['dumpsys', 'activity', 'top'])
+        output = shell(['dumpsys', 'activity', 'top'])
         ms = _activityRE.finditer(output)
         ret = None
         for m in ms:
             ret = m.group('package')
-        if ret:  # 取最后一个结果
-            return ret
-        raise OSError("Couldn't get focused app")
+        return ret
 
     @retry(on_exhausted=EmulatorNotRunningError)
     def _app_start_adb_monkey(self, package_name=None, allow_failure=False):

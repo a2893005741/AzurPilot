@@ -222,6 +222,7 @@ class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement
         map_click = 0
         fleet_click = 0
         checked_in_map = False
+        refresh_entrance = None
         self.stage_entrance = button
         self.map_clear_percentage_prev = -1
         self.map_clear_percentage_timer.reset()
@@ -342,11 +343,8 @@ class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement
 
                 # 退役
                 if self.handle_retirement():
-                    # The dock can return to a different campaign mode (and button colour).
-                    refresh = getattr(self, "refresh_entrance_after_retirement", None)
-                    if refresh is not None:
-                        button = refresh(button)
-                        self.stage_entrance = button
+                    # 离开船坞的首帧可能还在转场，等选关页真正出现再定位入口。
+                    refresh_entrance = getattr(self, 'refresh_entrance_after_retirement', None)
                     continue
 
                 # 使用数据密钥
@@ -387,10 +385,16 @@ class MapOperation(MultipleSorties, MysteryHandler, FleetPreparation, Retirement
                     continue
 
                 # 进入战役
-                if campaign_timer.reached() and self.appear_then_click(button):
-                    campaign_click += 1
-                    campaign_timer.reset()
-                    continue
+                if campaign_timer.reached():
+                    if refresh_entrance:
+                        refreshed = refresh_entrance(button)
+                        if refreshed is not None:
+                            button = self.stage_entrance = refreshed
+                            refresh_entrance = None
+                    if not refresh_entrance and self.appear_then_click(button):
+                        campaign_click += 1
+                        campaign_timer.reset()
+                        continue
 
                 # 结束判断
                 if self.map_is_auto_search:

@@ -217,6 +217,7 @@ class TestCl1RewardCompletion(unittest.TestCase):
 
     def test_daemon_confirms_current_start_and_resets_it_between_runs(self):
         handler = OSMap.__new__(OSMap)
+        handler.interval_timer = {}
         handler.config = SimpleNamespace(
             OpsiGeneral_AutoSearchTimeLimit=1,
             task=SimpleNamespace(command=self.command),

@@ -11,6 +11,15 @@ from module.exception import EmulatorNotRunningError, RequestHumanTakeover
 
 
 class TestConnectionRecovery(unittest.TestCase):
+    def test_stalled_local_emulator_reports_offline_without_agent_retries(self):
+        device = Device.__new__(Device)
+        device.serial = 'emulator-5554'
+        device.config = Mock(Emulator_ControlMethod='MaaTouch')
+        device.adb_shell = Mock(side_effect=AdbError('device offline'))
+        with self.assertRaises(EmulatorNotRunningError):
+            device._app_running_after_stall()
+        device.adb_shell.assert_called_once_with(['dumpsys', 'window', 'windows'], timeout=5)
+
     def setUp(self):
         self.enterContext(patch('module.device.connection.time.sleep'))
         self.enterContext(patch('module.device.connection.logger'))
@@ -180,6 +189,18 @@ class TestSchedulerDeviceBoundary(unittest.TestCase):
 
         self.script._try_restart_emulator.assert_called_once_with(notify_offline=True)
         self.script.config.task_call.assert_called_once_with('Restart')
+
+    def test_offline_retries_save_each_distinct_frame_once_and_keep_recovering(self):
+        device = Mock(screenshot_deque=[{'time': 1}])
+        device.screenshot.side_effect = EmulatorNotRunningError('设备离线')
+        self.script.__dict__['device'] = device
+        self.script.save_error_log = Mock()
+        self.script._try_restart_emulator = Mock(return_value=False)
+        for timestamp in (1, 1, 2):
+            device.screenshot_deque[-1]['time'] = timestamp
+            self.assertEqual(self.script.run('commission'), 'recoverable')
+        self.assertEqual(self.script.save_error_log.call_count, 2)
+        self.assertEqual(self.script._try_restart_emulator.call_count, 3)
 
     def test_initialization_offline_preserves_strict_sensitive_stop(self):
         self.script.config.Error_StrictRestart = True

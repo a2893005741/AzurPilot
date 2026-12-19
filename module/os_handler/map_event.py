@@ -9,7 +9,7 @@ from typing import Optional
 from module.base.timer import Timer
 from module.combat.assets import *
 from module.exception import CampaignEnd, GameTooManyClickError
-from module.handler.assets import POPUP_CANCEL, POPUP_CONFIRM, STORY_SKIP_3
+from module.handler.assets import POPUP_CONFIRM, STORY_SKIP_3
 from module.logger import logger
 from module.os.assets import GLOBE_GOTO_MAP
 from module.os_handler.assets import *
@@ -134,26 +134,6 @@ class MapEventHandler(EnemySearchingHandler):
 
         return False
 
-    def handle_ash_popup(self):
-        """处理余烬坐标收集满时的弹窗，点击取消以避免误入挑战。
-
-        Returns:
-            bool: 是否处理了余烬弹窗。
-        """
-        name = 'ASH'
-        # 2021.12.09
-        # 余烬弹窗不再显示红色文字，改为检测 "Ashes Coordinates" 文字
-        if self.appear(POPUP_CONFIRM, offset=self._popup_offset) \
-                and self.appear(POPUP_CANCEL, offset=self._popup_offset, interval=2) \
-                and self.appear(ASH_POPUP_CHECK, offset=(20, 20)):
-            POPUP_CANCEL.name = POPUP_CANCEL.name + '_' + name
-            self.device.click(POPUP_CANCEL)
-            POPUP_CANCEL.name = POPUP_CANCEL.name[:-len(name) - 1]
-            self.ash_popup_canceled = True
-            return True
-        else:
-            return False
-
     def handle_leave_os_popup(self):
         """处理「需要暂时离开大型作战么?」弹窗，点击右上角 X 留在大型作战。
 
@@ -180,11 +160,13 @@ class MapEventHandler(EnemySearchingHandler):
         Returns:
             str: 已处理的事件名称。
         """
-        # 优先处理余烬信标弹窗，避免被 handle_popup_confirm 误点击确认进入 META 界面
-        # 余烬弹窗也包含 POPUP_CONFIRM 和 POPUP_CANCEL，若先匹配 DEPART_CONFIRM
-        # 会点击确认进入 META 界面，导致 auto search 循环无法识别而卡死
-        if self.handle_ash_popup():
-            return 'ash_popup'
+        # 识别与点击冷却分开。取消后弹窗尚未消失时，不能落入下方通用确认。
+        if self.appear(ASH_POPUP_CHECK, offset=(20, 20)):
+            if self.handle_popup_cancel('ASH'):
+                self.ash_popup_canceled = True
+                self.interval_reset(POPUP_CONFIRM, interval=2)
+                return 'ash_popup'
+            return ''
         # 处理指挥猫搜寻时退出海域的确认弹窗 (issue #100)
         # 这类弹窗会阻止其他操作,必须优先处理
         # handle_popup_confirm 的 name 参数仅用于日志记录,实际识别使用通用的 POPUP_CONFIRM 按钮

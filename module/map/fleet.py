@@ -457,7 +457,8 @@ class Fleet(SubmarineAdvanced, Camera, AmbushHandler):
                 # 到达
                 arrive_predict = ''
                 arrive_checker = False
-                if self.is_in_map():
+                in_map = self.is_in_map()
+                if in_map:
                     if not may_submarine_icon and grid.predict_fleet():
                         arrive_predict = '(is_fleet)'
                         arrive_checker = True
@@ -505,6 +506,14 @@ class Fleet(SubmarineAdvanced, Camera, AmbushHandler):
 
                 # 结束
                 if ambushed_retry.started() and ambushed_retry.reached():
+                    # 直接交战已在目标格结算。可移动敌人演出会遮挡舰队标记，
+                    # 此时重走旧路径会丢掉战斗结果，并从上一回合的位置计算步数。
+                    if result == 'combat' and self.config.MAP_HAS_FLEET_STEP:
+                        if in_map:
+                            logger.info('[地图-移动] 战斗已结算并返回地图，更新舰队位置和回合')
+                            arrived = True
+                            break
+                        continue
                     break
                 if walk_timeout.reached():
                     logger.warning('[地图-移动] 移动超时，重试中')
@@ -577,11 +586,11 @@ class Fleet(SubmarineAdvanced, Camera, AmbushHandler):
                     self._goto(node, expected=expected if node == nodes[-1] else '')
                 except MapWalkError:
                     logger.warning('[地图-移动] 地图移动错误')
-                    self.predict()
-                    self.ensure_edge_insight()
+                    self.ensure_edge_insight(skip_first_update=False)
+                    self.find_path_initial()
                     nodes_ = self.map.find_path(node, step=1, turning_optimize=False)
                     for node_ in nodes_:
-                        self._goto(node_, expected=expected if node == nodes[-1] else '')
+                        self._goto(node_, expected=expected if node_ == nodes[-1] else '')
         else:
             self._goto(location, expected=expected)
 

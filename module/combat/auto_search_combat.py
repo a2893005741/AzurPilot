@@ -305,15 +305,20 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
         checked_fleet = False
         checked_oil = False
         checked_coin = False
+        moving_timer = Timer(45, count=10)
+        retried_search = False
         for _ in self.loop():
-
-            if self.is_auto_search_running():
+            running = self.is_auto_search_running()
+            if running:
+                moving_timer.start()
                 checked_fleet = self.auto_search_watch_fleet(checked_fleet)
                 if not checked_oil or not checked_coin:
                     checked_oil = self.auto_search_watch_oil(checked_oil)
                     checked_coin = self.auto_search_watch_coin(checked_coin)
                 if self.handle_multiple_sorties_stop():
                     continue
+            else:
+                moving_timer.clear()
             if self.handle_retirement():
                 self.map_offensive_auto_search()
                 # 地图出击在 is_combat_loading 处结束
@@ -338,6 +343,16 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
                 break
             if self.is_in_auto_search_menu() or self._handle_auto_search_menu_missing():
                 raise CampaignEnd
+            # 结算转场中补开自律可能只改变图标。长时间仍在地图才允许关一次，
+            # 后续沿用两帧 OFF 确认后再开，失败仍交给原有卡死检测。
+            if (running and not retried_search and moving_timer.reached()
+                    and not self.__dict__.get('_multiple_sorties_stop_requested', False)
+                    and self.match_template_color(AUTO_SEARCH_MAP_OPTION_ON,
+                                                 offset=self._auto_search_offset, threshold=10)):
+                logger.warning('[自动搜索-战斗] 移动超过 45 秒未进入战斗，尝试重开自律寻敌')
+                self.device.click(AUTO_SEARCH_MAP_OPTION_ON)
+                retried_search = True
+                continue
 
     def auto_search_combat_execute(self, emotion_reduce, fleet_index, battle=None, expected_end=None,
                                    shipwreck_reduce=None):
@@ -522,6 +537,7 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
         self.device.stuck_record_clear()
         self.device.click_record_clear()
         withdraw_stable_timer = Timer(2)
+        stage_stable_timer = Timer(1, count=1)
         handoff_timer = None
         handoff_failed = False
         resume_checked = False
@@ -530,13 +546,16 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
         for _ in self.loop():
 
             if self.handle_combat_defeat():
+                stage_stable_timer.clear()
                 continue
             if self.handle_retirement():
+                stage_stable_timer.clear()
                 self.map_offensive_auto_search()
                 self._auto_search_status_confirm = False
                 continue
             # 该正文意味着游戏将自动换队；不能让通用「确定」误识别成紧急委托。
             if self.appear(FLEET_UNAVAILABLE, offset=(160, 30)):
+                stage_stable_timer.clear()
                 self.combat_result_record(fleet_unavailable=True)
                 if self.appear(FLEET_UNAVAILABLE, offset=(160, 30), interval=2):
                     # 正文随动态舰队名居中偏移，确认按钮本身仍在固定位置。
@@ -550,14 +569,17 @@ class AutoSearchCombat(MapOperation, Combat, CampaignStatus):
                     self._withdraw = False
                     self._auto_search_status_confirm = False
                     break
-                # 战败后可能直接回到菜单或选关页，仍须退出并执行关闭任务策略。
+                # 失败转场可能短暂露出选关页，不能把这一帧当成撤退成功。
                 if self.is_in_stage():
+                    if not stage_stable_timer.start().reached():
+                        continue
                     self._withdraw = False
                     if resume_error is not None:
                         raise resume_error
                     if self.config.Campaign_DefeatWithdraw == 'withdraw_stop' and self._defeat_count >= 3:
                         raise ScriptEnd('DefeatWithdraw=withdraw_stop')
                     raise CampaignEnd('Withdraw')
+                stage_stable_timer.clear()
                 if self.handle_auto_search_exit():
                     continue
             elif self.is_in_auto_search_menu() or self._handle_auto_search_menu_missing():

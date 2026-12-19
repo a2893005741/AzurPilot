@@ -18,6 +18,10 @@ HASH = re.compile(r'^[0-9a-f]{64}$')
 DEFAULT_THRESHOLDS = {'formal': 0.92, 'cluster': 0.96, 'margin': 0.03, 'phash_distance': 6, 'color': 30}
 
 
+class TemplateSignatureError(CloudError):
+    """发布包与客户端内置的受信任公钥不匹配。"""
+
+
 def unpack_signed(data, key):
     try:
         envelope = json.loads(data)
@@ -28,7 +32,9 @@ def unpack_signed(data, key):
         if not isinstance(result, dict):
             raise ValueError('Expected object')
         return result
-    except (InvalidSignature, KeyError, ValueError, TypeError) as error:
+    except InvalidSignature as error:
+        raise TemplateSignatureError('Invalid signed template document: signature mismatch') from error
+    except (KeyError, ValueError, TypeError) as error:
         raise CloudError('Invalid signed template document') from error
 
 

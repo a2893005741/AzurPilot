@@ -4,9 +4,9 @@
 以及 UI 层级结构（hierarchy）的获取和 XPath 元素查询。
 根据控制方法和模拟器类型自动选择 ADB 或 uiautomator2 后端。
 """
-import re
 import shlex
 
+from adbutils.errors import AdbError
 from lxml import etree
 
 from module.base.timer import Timer
@@ -15,7 +15,7 @@ from module.device.method.azurpilot_android import AzurPilotAndroid
 from module.device.method.uiautomator_2 import Uiautomator2
 from module.device.method.utils import HierarchyButton
 from module.device.method.wsa import WSA
-from module.exception import ScriptError
+from module.exception import EmulatorNotRunningError, ScriptError
 from module.logger import logger
 
 
@@ -74,7 +74,7 @@ class AppControl(AzurPilotAndroid, Adb, WSA, Uiautomator2):
         logger.attr('应用包名', package)
         return package == self.package
 
-    def app_is_running_bounded(self, timeout: int = 10) -> bool:
+    def app_is_running_bounded(self, timeout: int = 10, *, report_offline=False) -> bool:
         """带固定超时检查目标应用是否在前台。
 
         恢复流程在设备异常时使用，避免后端重试长时间阻塞游戏重启流程。
@@ -82,51 +82,27 @@ class AppControl(AzurPilotAndroid, Adb, WSA, Uiautomator2):
 
         Args:
             timeout (int): 单次 ADB 查询超时秒数，默认 10 秒。
+            report_offline (bool): 卡死诊断时区分设备失联和应用退出。
 
         Returns:
             bool: 应用在前台运行返回 True；查询失败或无法判断返回 False。
         """
-        if self.config.Emulator_ControlMethod == 'azurpilot_android':
-            try:
-                package = self.app_current_azurpilot_android(timeout=timeout)
-            except Exception as e:
-                logger.warning(f'[设备-应用] 前台应用检查失败（{timeout}s 超时）: {e}')
-                return False
-            logger.attr('应用包名', package)
-            return package == self.package
-
         try:
-            output = self.adb_shell(['dumpsys', 'window', 'windows'], timeout=timeout)
+            if self.config.Emulator_ControlMethod == 'azurpilot_android':
+                package = self.app_current_azurpilot_android(timeout=timeout)
+            else:
+                package = self._query_foreground_package(timeout=timeout)
         except Exception as e:
+            if report_offline and isinstance(e, (AdbError, OSError)):
+                raise EmulatorNotRunningError('卡死检查时无法连接模拟器') from e
             logger.warning(f'[设备-应用] 前台应用检查失败（{timeout}s 超时）: {e}')
             return False
 
-        _focusedRE = re.compile(
-            r'mCurrentFocus=Window{.*\s+(?P<package>[^\s]+)/(?P<activity>[^\s]+)\}'
-        )
-        m = _focusedRE.search(output or '')
-        if m:
-            package = m.group('package')
-            logger.attr('应用包名', package)
-            return package == self.package
-
-        # 部分设备不输出 mCurrentFocus，回退到 activity top
-        try:
-            output = self.adb_shell(['dumpsys', 'activity', 'top'], timeout=timeout)
-        except Exception as e:
-            logger.warning(f'[设备-应用] 前台 Activity 检查失败（{timeout}s 超时）: {e}')
+        if not package:
+            logger.warning('[设备-应用] 无法判断前台应用，按未运行处理')
             return False
-        _activityRE = re.compile(
-            r'ACTIVITY (?P<package>[^\s]+)/(?P<activity>[^/\s]+) \w+ pid=(?P<pid>\d+)'
-        )
-        packages = [item.group('package') for item in _activityRE.finditer(output or '')]
-        if packages:
-            package = packages[-1]
-            logger.attr('应用包名', package)
-            return package == self.package
-
-        logger.warning('[设备-应用] 无法判断前台应用，按未运行处理')
-        return False
+        logger.attr('应用包名', package)
+        return package == self.package
 
     def app_start(self):
         """启动目标应用（碧蓝航线）。

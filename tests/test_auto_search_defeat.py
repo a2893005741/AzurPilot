@@ -123,10 +123,32 @@ class ScreenReplay:
 
 def retreat_frames(*prefix):
     """地图按钮连续稳定后点击撤退，最后用选关页正向确认退出。"""
-    return [*prefix, *[screen(WITHDRAW, AUTO_SEARCH_MAP_OPTION_OFF)] * 5, screen('STAGE')]
+    return [*prefix, *[screen(WITHDRAW, AUTO_SEARCH_MAP_OPTION_OFF)] * 5, *[screen('STAGE')] * 3]
 
 
 class AutoSearchDefeatTests(unittest.TestCase):
+    def test_stalled_search_toggles_once_and_waits_for_two_off_frames(self):
+        replay = ScreenReplay([screen(AUTO_SEARCH_MAP_OPTION_ON)] * 48 + [
+            screen(AUTO_SEARCH_MAP_OPTION_OFF), screen(AUTO_SEARCH_MAP_OPTION_OFF),
+            *[screen(AUTO_SEARCH_MAP_OPTION_ON)] * 50, screen('LOADING')])
+        campaign = replay.make_campaign(AutoSearchCombat)
+        campaign.handle_map_cat_attack = Mock(return_value=False)
+        campaign.auto_search_watch_fleet = Mock(return_value=True)
+        campaign.auto_search_watch_oil = Mock(return_value=True)
+        campaign.auto_search_watch_coin = Mock(return_value=True)
+        with patch('module.base.timer.time', side_effect=lambda: replay.time):
+            campaign.auto_search_moving()
+        self.assertEqual(replay.clicks, [AUTO_SEARCH_MAP_OPTION_ON.name, AUTO_SEARCH_MAP_OPTION_OFF.name])
+        self.assertEqual(replay.click_frames[-1][0], 49)
+
+    def test_defeat_ignores_stage_flash_before_real_retreat(self):
+        replay = ScreenReplay(retreat_frames(screen('COMBAT'), screen(OPTS_INFO_D), screen('STAGE')))
+        replay.make_campaign()
+        with self.assertRaises(CampaignEnd):
+            replay.run()
+        self.assertIn(WITHDRAW.name, replay.clicks)
+        self.assertEqual(replay.index, len(replay.frames) - 1)
+
     def test_logged_defeat_closes_commission_and_retires_instead_of_restarting(self):
         for cls in (AutoSearchCombat, GemsCampaignOverride):
             for policy in ('withdraw_continue', 'withdraw_stop'):
@@ -354,7 +376,7 @@ class AutoSearchDefeatTests(unittest.TestCase):
         replay = ScreenReplay([
             screen('COMBAT'), screen(EXP_INFO_D), screen(OPTS_INFO_D),
             *[screen(WITHDRAW)] * 4, screen(POPUP_CANCEL, POPUP_CONFIRM),
-            screen(GET_MISSION), screen('STAGE')])
+            screen(GET_MISSION), *[screen('STAGE')] * 3])
         campaign = replay.make_campaign()
         del campaign.handle_popup_confirm
         with self.assertRaises(CampaignEnd):
@@ -366,7 +388,7 @@ class AutoSearchDefeatTests(unittest.TestCase):
     def test_withdraw_button_flicker_restarts_stability_wait(self):
         replay = ScreenReplay([
             screen('COMBAT'), screen(EXP_INFO_D), screen(OPTS_INFO_D),
-            *[screen(WITHDRAW)] * 2, screen(), *[screen(WITHDRAW)] * 4, screen('STAGE')])
+            *[screen(WITHDRAW)] * 2, screen(), *[screen(WITHDRAW)] * 4, *[screen('STAGE')] * 3])
         replay.make_campaign()
         with self.assertRaises(CampaignEnd):
             replay.run()
@@ -378,7 +400,8 @@ class AutoSearchDefeatTests(unittest.TestCase):
             with self.subTest(exit=exit_screen):
                 prefix = [screen('COMBAT'), screen(EXP_INFO_D), screen(OPTS_INFO_D)]
                 frames = retreat_frames(*prefix) if exit_screen == 'withdraw' else [
-                    *prefix, *([screen(AUTO_SEARCH_MENU_EXIT)] if exit_screen == 'menu' else []), screen('STAGE')]
+                    *prefix, *([screen(AUTO_SEARCH_MENU_EXIT)] if exit_screen == 'menu' else []),
+                    *[screen('STAGE')] * 3]
                 replay = ScreenReplay(frames)
                 campaign = replay.make_campaign()
                 campaign._defeat_count = 2

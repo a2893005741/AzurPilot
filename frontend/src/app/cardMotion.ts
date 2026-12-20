@@ -28,24 +28,36 @@ let currentSessionId = 0
 let activeObserver: MutationObserver | null = null
 let sessionTimeoutId: number | null = null
 
+interface MeasuredCard {
+  card: HTMLElement
+  rect: DOMRect
+}
+
 /**
- * 在根容器内查找所有顶层卡片元素。
+ * 在根容器内查找所有顶层且当前可见的卡片元素（并复用单次布局测量结果）。
  * 若存在嵌套卡片（例如大面板内包含子面板），只保留视觉顶层的独立卡片作为动效单元。
  */
-function findTopLevelCards(root: HTMLElement): HTMLElement[] {
+function findTopLevelCards(root: HTMLElement): MeasuredCard[] {
   const allCards = Array.from(root.querySelectorAll<HTMLElement>(CARD_SELECTORS))
-  return allCards.filter(card => {
-    // 隐藏元素的 rect 全为 0：没有可播的入场动画，参与对角排序还会全部堆到 (0, 0)。
-    if (card.offsetWidth === 0 && card.offsetHeight === 0 && card.getClientRects().length === 0) {
-      return false
-    }
+  const cardSet = new Set(allCards)
+  const topLevel: MeasuredCard[] = []
+  for (const card of allCards) {
     let parent = card.parentElement
+    let nested = false
     while (parent && parent !== root) {
-      if (allCards.includes(parent)) return false
+      if (cardSet.has(parent)) {
+        nested = true
+        break
+      }
       parent = parent.parentElement
     }
-    return true
-  })
+    if (nested) continue
+    const rect = card.getBoundingClientRect()
+    // 隐藏元素的 rect 全为 0：没有可播的入场动画，参与对角排序还会全部堆到 (0, 0)。
+    if (rect.width === 0 && rect.height === 0) continue
+    topLevel.push({ card, rect })
+  }
+  return topLevel
 }
 
 /**
@@ -133,16 +145,32 @@ export function applyCardStaggerMotion(cards: HTMLElement[], sessionId: number) 
 
 /**
  * 扫描当前根容器中的新卡片并执行错峰上浮动画。
- * 只针对当前会话中尚未播放过动画的新卡片生效。
+ * 只对尚未播放过入场动画且落在可视区域附近的新卡片生效；
+ * 旧页面残留卡片及屏幕外大面积毛玻璃卡片直接标记跳过，避免无意义的离屏重绘。
  */
 function scanAndAnimateCards(root: HTMLElement, sessionId: number) {
-  const cards = findTopLevelCards(root)
-  const unplayedCards = cards.filter(card => {
-    return (card as unknown as Record<string, number>)[MOTION_SESSION_KEY] !== sessionId
+  const measured = findTopLevelCards(root)
+  const unplayed = measured.filter(({ card }) => {
+    return (card as unknown as Record<string, number | undefined>)[MOTION_SESSION_KEY] === undefined
   })
+  if (unplayed.length === 0) return
 
-  if (unplayedCards.length === 0) return
-  const sorted = sortCardsFromTopLeft(unplayedCards, root)
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0
+  const rootRect = root.getBoundingClientRect()
+  const visible: MeasuredCard[] = []
+  for (const item of unplayed) {
+    if (viewportHeight > 0 && (item.rect.bottom < -120 || item.rect.top > viewportHeight + 120)) {
+      ;(item.card as unknown as Record<string, number>)[MOTION_SESSION_KEY] = sessionId
+      continue
+    }
+    visible.push(item)
+  }
+  if (visible.length === 0) return
+
+  const sorted = visible
+    .map(item => ({ card: item.card, score: calculateCardDiagonalScore(item.rect, rootRect) }))
+    .sort((a, b) => a.score - b.score)
+    .map(item => item.card)
   applyCardStaggerMotion(sorted, sessionId)
 }
 

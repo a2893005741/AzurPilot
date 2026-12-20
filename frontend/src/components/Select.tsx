@@ -6,7 +6,7 @@
  * Radix 不允许空字符串作为选项值，内部用哨兵映射，对外仍是空串。
  */
 
-import { useId, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { Select as ShadcnSelect, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from './ui/select'
 import { useApp } from '../app/context'
 
@@ -99,7 +99,7 @@ export function Select({children, id, className, style, disabled, autoFocus, ope
     cancelHoverClose()
     hoverClose.current = window.setTimeout(() => toggleOpen(false), 180)
   }
-  const {entries, items} = parse(children)
+  const {entries, items} = useMemo(() => parse(children), [children])
   const current = props.value === undefined || props.value === null ? '' : String(props.value)
   const label = current === '' ? undefined : items.find(item => item.value === current)?.label
   const placeholder = String(items[0]?.label ?? ui('common.select'))

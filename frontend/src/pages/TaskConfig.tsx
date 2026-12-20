@@ -2,12 +2,12 @@
  * @fileoverview 任务参数设置页面。
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronDown, ListTree, PanelLeft, PanelRight, Play, RotateCcw, Search, Settings2, Terminal, X } from 'lucide-react'
 import { api } from '../api/client'
-import type { Config } from '../api/types'
+import type { Config, Field, Value } from '../api/types'
+import type { Edit } from '../config/EditQueue'
 import { useApp, useConnection } from '../app/context'
 import { usePageRead } from '../app/usePageRead'
 import { htmlToPlainText } from '../app/htmlText'
@@ -47,6 +47,143 @@ function useFoldFlag(query: string): boolean {
   ), [query])
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
+
+interface TaskConfigFieldRowProps {
+  instance: string
+  task: string
+  group: string
+  arg: string
+  path: string
+  definition: Field
+  optionOverride?: Value[]
+  value: Value
+  edit?: Edit
+  stageSuggestions?: string[]
+  connectionReady: boolean
+  onFieldChange: (path: string, next: Value, field: Field) => void
+  onClearStorage: (path: string) => void
+  onClearProgress: (path: string) => void
+  onRunNow: () => void
+}
+
+/** 单条配置项行：按行粒度隔离重渲染，修改任一字段不影响其余参数行。 */
+const TaskConfigFieldRow = memo(function TaskConfigFieldRow({
+  instance,
+  task,
+  group,
+  arg,
+  path,
+  definition,
+  optionOverride,
+  value,
+  edit,
+  stageSuggestions,
+  connectionReady,
+  onFieldChange,
+  onClearStorage,
+  onClearProgress,
+  onRunNow,
+}: TaskConfigFieldRowProps) {
+  const {t, ui} = useApp()
+  const field = useMemo(
+    () => (optionOverride ? {...definition, option: optionOverride} : definition),
+    [definition, optionOverride],
+  )
+  const label = t(`${group}.${arg}.name`)
+  const help = t(`${group}.${arg}.help`)
+  const readonly = ['disabled', 'readonly'].includes(field.display ?? '') || ['storage', 'stored', 'state', 'lock'].includes(field.type)
+  // 「立刻运行」只对每个任务的调度时间有意义，其他时间字段（如仪表盘记录时间）不显示。
+  const runNow = group === 'Scheduler' && arg === 'NextRun' && !readonly
+  const clearProgress = path === 'OpsiExplore.OpsiExplore.ExploreProgress'
+    || path === 'OpsiScheduling.OpsiSmartExplore.Progress'
+  const isMultiline = ['textarea', 'task_priority', 'yaml', 'storage'].includes(field.type) || field.mode === 'yaml'
+  const translateOption = useCallback((option: Value) => t(`${group}.${arg}.${option}`), [t, group, arg])
+  const handleChange = useCallback((next: Value) => onFieldChange(path, next, field), [onFieldChange, path, field])
+
+  return (
+    <div className={`field-row ${isMultiline ? 'field-row-multiline' : ''}`}>
+      <div className="field-label">
+        <label htmlFor={path}>
+          {label}
+          {readonly && <span className="small-label">{ui('task.readonly')}</span>}
+        </label>
+        {field.type === 'task_priority'
+          ? <p>{ui('priority.help')}</p>
+          : help && help !== 'help' && help !== arg && <p>{htmlToPlainText(help)}</p>}
+        {/* 优先级调整直接跳到图形调度编辑器：它才是真正编排顺序的地方。 */}
+        {task === 'General' && group === 'YukikazeTaskManager' && arg === 'TaskPriorityAdjustment' && <Link className="button secondary" to={`/i/${instance}/task/SchedulerProgram`}>{ui('nav.schedulerProgram')}</Link>}
+        {/* 多行控件的提示跟标题同一行，浮在它右端。 */}
+        {isMultiline && <EditStatus id={path} edit={edit} />}
+      </div>
+      <div className="field-control">
+        {field.type === 'storage' ? (
+          <StorageField value={value} disabled={false} onClear={() => onClearStorage(path)} />
+        ) : (
+          <FieldInput
+            id={path}
+            value={value}
+            defaultValue={field.value}
+            mode={field.mode}
+            type={field.type === 'input' && typeof field.value === 'number' ? 'number' : field.type}
+            options={field.option}
+            disabled={readonly}
+            preserveText
+            // 实测心情重新输入同一值也要提交，建立新的校准时刻。
+            resubmitOnEdit={(group === 'Emotion' && /^Fleet[12]Value$/.test(arg)) || (group === 'PublicEmotion' && arg === 'FleetValue')}
+            invalid={edit?.status === 'error'}
+            label={label}
+            translateOption={translateOption}
+            suggestions={stageSuggestions}
+            onChange={handleChange}
+          />
+        )}
+        {runNow && (
+          <div className="field-actions">
+            <button type="button" className="button subtle icon-only" aria-label={ui('task.runNow')} title={ui('task.runNow')} disabled={!connectionReady}
+              onClick={onRunNow}><Play size={15}/></button>
+          </div>
+        )}
+        {clearProgress && (
+          <div className="field-actions">
+            <button type="button" className="button subtle icon-only" aria-label={ui('task.clearExploreProgress')}
+              title={ui('task.clearExploreProgressHelp')} disabled={!connectionReady || edit?.status === 'saving'}
+              onClick={() => onClearProgress(path)}><RotateCcw size={15}/></button>
+          </div>
+        )}
+        {!isMultiline && <EditStatus id={path} edit={edit} />}
+      </div>
+    </div>
+  )
+})
+
+interface TaskConfigRailProps {
+  instance: string
+  railRef: RefObject<HTMLDivElement | null>
+  isPopout: boolean
+  schedulerPosition: 'left' | 'right'
+  onClosePopout: () => void
+}
+
+/** 调度器侧栏独立订阅 overview 推送，避免秒级快照更新整页配置表单。 */
+const TaskConfigRail = memo(function TaskConfigRail({
+  instance,
+  railRef,
+  isPopout,
+  schedulerPosition,
+  onClosePopout,
+}: TaskConfigRailProps) {
+  const {ui} = useApp()
+  const [railData, setRailData] = useInstanceOverview(instance, true)
+  return (
+    <div ref={railRef} id="task-config-rail" role={isPopout ? 'dialog' : undefined} aria-modal={isPopout || undefined} tabIndex={isPopout ? -1 : undefined} className="task-config-rail-slot" aria-label={ui('scheduler.rail')}>
+      <div className="instance-page-rail-wrap">
+        <ModernRail instance={instance} data={railData} onData={setRailData}/>
+        <ModernRailResizeHandle side={schedulerPosition}/>
+        {isPopout && <button type="button" className="icon-button rail-pop-close rail-pop-close-rail" aria-label={ui('nav.close')} onClick={onClosePopout}><X size={15}/></button>}
+      </div>
+    </div>
+  )
+})
 
 /** 任务参数设置页：参数卡就地编辑、侧栏搜索定位、任务级说明与启动开关；工具任务页改为挂日志面板。 */
 export function TaskConfig() {
@@ -117,8 +254,6 @@ export function TaskConfig() {
       if (opener?.isConnected && opener.getClientRects().length) opener.focus()
     }
   }, [popout])
-  // 手机端通过实例总览查看调度器，任务设置页不挂载调度器栏。
-  const [railData, setRailData] = useInstanceOverview(instance, desktop)
   // Task navigation revalidates the instance snapshot through usePageRead's loader lifecycle.
   const loadConfig = useCallback(() => api.request('config.get', {instance}), [instance, task])
   const {data: config, error: configError, reload, setData: setConfig} = usePageRead(instance, connection === 'ready' && task !== 'FleetInfo', loadConfig)
@@ -141,6 +276,27 @@ export function TaskConfig() {
   const loadStartup = useCallback(() => api.request('startup.get', {instance}), [instance])
   const {data: startup, error: startupError, reload: reloadStartup, setData: setStartup} = usePageRead(instance, connection === 'ready' && task === 'Alas', loadStartup)
   const {enabled: startupEnabled, remember: startupRemember} = startup ?? {}
+  const closePopout = useCallback(() => setPopout(null), [])
+
+  const handleFieldChange = useCallback((path: string, next: Value, field: Field) => {
+    const {payload, text, error} = prepareValue(next, field)
+    queue.change(path, text ?? next, payload, error)
+  }, [queue])
+  const handleClearStorage = useCallback((path: string) => queue.change(path, {}), [queue])
+  const handleClearProgress = useCallback((path: string) => queue.change(path, ''), [queue])
+  const handleRunNow = useCallback(async () => {
+    setBusy(true)
+    try {
+      const result = await api.request('tasks.runNow', {instance, task})
+      // 已保存条目由编辑队列在显示期满后自行清除，这里只需换上服务端返回的配置。
+      setConfig(result)
+      notify(ui('task.started'))
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }, [instance, task, setConfig, notify, ui])
 
   // Publish the save response through the read controller to invalidate older reads.
   useEffect(() => {
@@ -255,86 +411,27 @@ export function TaskConfig() {
       }/>
       {!collapsed && visible.map(([arg, definition]) => {
         const path = `${task}.${group}.${arg}`
-        const field = {...definition, option: config.options?.[path] ?? definition.option}
         const edit = edits[path]
-        const value = edit ? edit.value : config.values[task]?.[group]?.[arg] ?? field.value
-        const label = t(`${group}.${arg}.name`)
-        const help = t(`${group}.${arg}.help`)
-        const readonly = ['disabled', 'readonly'].includes(field.display ?? '') || ['storage', 'stored', 'state', 'lock'].includes(field.type)
-        // 「立刻运行」只对每个任务的调度时间有意义，其他时间字段（如仪表盘记录时间）不显示。
-        const runNow = group === 'Scheduler' && arg === 'NextRun' && !readonly
-        const clearProgress = path === 'OpsiExplore.OpsiExplore.ExploreProgress'
-          || path === 'OpsiScheduling.OpsiSmartExplore.Progress'
-        const isMultiline = ['textarea', 'task_priority', 'yaml', 'storage'].includes(field.type) || field.mode === 'yaml'
-
+        const value = edit ? edit.value : config.values[task]?.[group]?.[arg] ?? definition.value
         return (
-          <div className={`field-row ${isMultiline ? 'field-row-multiline' : ''}`} key={arg}>
-            <div className="field-label">
-              <label htmlFor={path}>
-                {label}
-                {readonly && <span className="small-label">{ui('task.readonly')}</span>}
-              </label>
-              {field.type === 'task_priority'
-                ? <p>{ui('priority.help')}</p>
-                : help && help !== 'help' && help !== arg && <p>{htmlToPlainText(help)}</p>}
-              {/* 优先级调整直接跳到图形调度编辑器：它才是真正编排顺序的地方。 */}
-              {task === 'General' && group === 'YukikazeTaskManager' && arg === 'TaskPriorityAdjustment' && <Link className="button secondary" to={`/i/${instance}/task/SchedulerProgram`}>{ui('nav.schedulerProgram')}</Link>}
-              {/* 多行控件的提示跟标题同一行，浮在它右端。 */}
-              {isMultiline && <EditStatus id={path} edit={edit} />}
-            </div>
-            <div className="field-control">
-              {field.type === 'storage' ? (
-                <StorageField value={value} disabled={false} onClear={() => queue.change(path, {})} />
-              ) : (
-                <FieldInput
-                  id={path}
-                  value={value}
-                  defaultValue={field.value}
-                  mode={field.mode}
-                  type={field.type === 'input' && typeof field.value === 'number' ? 'number' : field.type}
-                  options={field.option}
-                  disabled={readonly}
-                  preserveText
-                  // 实测心情重新输入同一值也要提交，建立新的校准时刻。
-                  resubmitOnEdit={(group === 'Emotion' && /^Fleet[12]Value$/.test(arg)) || (group === 'PublicEmotion' && arg === 'FleetValue')}
-                  invalid={edit?.status === 'error'}
-                  label={label}
-                  translateOption={option => t(`${group}.${arg}.${option}`)}
-                  suggestions={group === 'Campaign' && arg === 'Name' ? stageSuggestions : undefined}
-                  onChange={next => {
-                    const {payload, text, error} = prepareValue(next, field)
-                    queue.change(path, text ?? next, payload, error)
-                  }}
-                />
-              )}
-              {runNow && (
-                <div className="field-actions">
-                  <button type="button" className="button subtle icon-only" aria-label={ui('task.runNow')} title={ui('task.runNow')} disabled={connection !== 'ready'}
-                    onClick={async () => {
-                      setBusy(true)
-                      try {
-                        const result = await api.request('tasks.runNow', {instance, task})
-                        // 已保存条目由编辑队列在显示期满后自行清除，这里只需换上服务端返回的配置。
-                        setConfig(result)
-                        notify(ui('task.started'))
-                      } catch (error) {
-                        setError((error as Error).message)
-                      } finally {
-                        setBusy(false)
-                      }
-                    }}><Play size={15}/></button>
-                </div>
-              )}
-              {clearProgress && (
-                <div className="field-actions">
-                  <button type="button" className="button subtle icon-only" aria-label={ui('task.clearExploreProgress')}
-                    title={ui('task.clearExploreProgressHelp')} disabled={connection !== 'ready' || edit?.status === 'saving'}
-                    onClick={() => queue.change(path, '')}><RotateCcw size={15}/></button>
-                </div>
-              )}
-              {!isMultiline && <EditStatus id={path} edit={edit} />}
-            </div>
-          </div>
+          <TaskConfigFieldRow
+            key={arg}
+            instance={instance}
+            task={task}
+            group={group}
+            arg={arg}
+            path={path}
+            definition={definition}
+            optionOverride={config.options?.[path]}
+            value={value}
+            edit={edit}
+            stageSuggestions={group === 'Campaign' && arg === 'Name' ? stageSuggestions : undefined}
+            connectionReady={connection === 'ready'}
+            onFieldChange={handleFieldChange}
+            onClearStorage={handleClearStorage}
+            onClearProgress={handleClearProgress}
+            onRunNow={handleRunNow}
+          />
         )
       })}
     </Panel>
@@ -404,8 +501,6 @@ export function TaskConfig() {
     {groupNav}
   </aside>
 
-  const rail = <ModernRail instance={instance} data={railData} onData={setRailData}/>
-
   const configToolbar = showConfigToolbar && <div className="config-toolbar">
       <div className="input-icon">
         <Search size={17} />
@@ -452,13 +547,15 @@ export function TaskConfig() {
         <div className="task-config-settings-inner" key={task}>{head}{groupsSection}{scorePanel}{toolPanel}</div>
       </div>
       {directory}
-      {desktop && <div ref={railRef} id="task-config-rail" role={popout === 'rail' ? 'dialog' : undefined} aria-modal={popout === 'rail' || undefined} tabIndex={popout === 'rail' ? -1 : undefined} className="task-config-rail-slot" aria-label={ui('scheduler.rail')}>
-        <div className="instance-page-rail-wrap">
-          {rail}
-          <ModernRailResizeHandle side={schedulerPosition}/>
-          {popout === 'rail' && <button type="button" className="icon-button rail-pop-close rail-pop-close-rail" aria-label={ui('nav.close')} onClick={() => setPopout(null)}><X size={15}/></button>}
-        </div>
-      </div>}
+      {desktop && (
+        <TaskConfigRail
+          instance={instance}
+          railRef={railRef}
+          isPopout={popout === 'rail'}
+          schedulerPosition={schedulerPosition}
+          onClosePopout={closePopout}
+        />
+      )}
       {/* 窄屏折叠后的边缘浮标：唤出对应侧列的抽屉；手动隐藏调度器栏（界面设置）时不给浮标 */}
       {directoryFolded && <button type="button" className="rail-fold-chip rail-fold-chip-directory" aria-label={ui('task.groupNav')} title={ui('task.groupNav')} aria-haspopup="dialog" aria-controls="task-config-directory" aria-expanded={popout === 'directory'} onClick={event => {openerRef.current = event.currentTarget; setPopout(current => current === 'directory' ? null : 'directory')}}><ListTree size={16}/></button>}
       {railFolded && railVisibility === 'shown' && <button type="button" className={`rail-fold-chip rail-fold-chip-rail${schedulerPosition === 'left' ? ' chip-left' : ' chip-right'}`} aria-label={ui('scheduler.rail')} title={ui('scheduler.rail')} aria-haspopup="dialog" aria-controls="task-config-rail" aria-expanded={popout === 'rail'} onClick={event => {openerRef.current = event.currentTarget; setPopout(current => current === 'rail' ? null : 'rail')}}>{schedulerPosition === 'left' ? <PanelLeft size={16}/> : <PanelRight size={16}/>}</button>}

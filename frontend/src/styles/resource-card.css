@@ -6,7 +6,8 @@
 .resource-card {position: relative; isolation: isolate; padding: var(--resource-card-inset, 4px); border: 0; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow)}
 /* 卡内嵌的二级面：内缩量取 --resource-card-inset（与卡片内边距同源），圆角与卡片同心；
    合并成单卡时整张卡共用这一个面 */
-.resource-card-body {padding: 6px 12px 5px; border-radius: max(0px, calc(var(--theme-radius-panel, 26px) - var(--resource-card-inset, 4px))); background: var(--theme-plate-bg); -webkit-backdrop-filter: var(--theme-plate-filter); backdrop-filter: var(--theme-plate-filter)}
+/* 外层 .resource-card 已承担一级面 backdrop-filter，内层贴片只保留底色避免双层嵌套模糊。 */
+.resource-card-body {padding: 6px 12px 5px; border-radius: max(0px, calc(var(--theme-radius-panel, 26px) - var(--resource-card-inset, 4px))); background: var(--theme-plate-bg); -webkit-backdrop-filter: none; backdrop-filter: none}
 .resource-heading {display: flex; justify-content: space-between; align-items: center; color: #81919c; font-size: 10px; margin-bottom: 3px}
 .resource-heading > div {border-radius: 8px; width: 32px; height: 32px; display: grid; place-items: center; background: #eaf5fa; color: #6d9cbb}
 .resource-heading > div.resource-image-wrap {width:26px;height:26px;background:transparent !important;color:inherit;overflow:visible}

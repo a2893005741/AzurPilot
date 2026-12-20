@@ -17,7 +17,9 @@ export function useInstanceOverview(instance: string, enabled = true, {notifyErr
     if (typeof value !== 'function' && value && value.instance !== instance) return
     publish(previous => {
       const next = typeof value === 'function' ? value(previous) : value
-      return next && next.instance !== instance ? previous : next
+      if (next && next.instance !== instance) return previous
+      if (previous && next && JSON.stringify(previous) === JSON.stringify(next)) return previous
+      return next
     })
   }, [instance, publish])
   useEffect(() => {if (error && notifyErrors) notify(error, true)}, [error, notify, notifyErrors])

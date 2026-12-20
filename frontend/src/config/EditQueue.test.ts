@@ -218,4 +218,21 @@ describe('字段保存成功后回传服务端配置', () => {
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({values: {}})
   })
+
+  it('已保存条目到期后只通知一次清理，不在静默期内空转重渲染', async () => {
+    vi.useFakeTimers()
+    const send = vi.fn().mockResolvedValue(undefined)
+    const queue = new EditQueue('settle-once', {ready: () => true, send}, storage())
+    queue.change('Alas.Scheduler.Enable', true, true)
+    await queue.settled()
+    expect(queue.getSnapshot().edits['Alas.Scheduler.Enable']?.status).toBe('saved')
+
+    const listener = vi.fn()
+    const unsubscribe = queue.subscribe(listener)
+    await vi.advanceTimersByTimeAsync(1600)
+    unsubscribe()
+
+    expect(queue.getSnapshot().edits['Alas.Scheduler.Enable']).toBeUndefined()
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
 })

@@ -128,7 +128,7 @@
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
-  transition: all .15s ease;
+  transition: background-color .15s ease, color .15s ease;
   margin-bottom: 0;
   padding-top: 0;
   padding-bottom: 0;

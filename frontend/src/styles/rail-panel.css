@@ -316,23 +316,10 @@
 }
 .rail-task-state.waiting {color: color-mix(in srgb, var(--text) 30%, transparent)}
 .rail-task-state.running {color: var(--text); font-weight: 500}
-/* 扫光：文字本体保持实色，只有一条窄高光从左向右扫过。
-   之前的渐变跨了大半条文字，任意一帧都有一截被冲淡，运行中反而比「待运行」还浅 */
+/* 仅用合成层 opacity 做柔和呼吸，避免 background-position 动画每帧触发整块玻璃调度器栏主线程重绘。 */
 .rail-task-state.running .state-label {
-  background-image: linear-gradient(90deg,
-    currentColor 0%,
-    currentColor 43%,
-    color-mix(in srgb, currentColor 38%, transparent) 50%,
-    currentColor 57%,
-    currentColor 100%);
-  /* 图比文字宽 2.5 倍、且不重复：0% 与 100% 两个端点都把光带放在文字之外，
-     一轮结束时它已经整条扫出右侧，不会在末尾半路消失再从左跳回来 */
-  background-size: 250% 100%;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: scheduler-shimmer 1.9s linear infinite;
+  animation: scheduler-shimmer 1.9s ease-in-out infinite;
+  will-change: opacity;
 }
 /* 三点外圈的一层柔光，随呼吸一起放大缩小 */
 .thinking-dots {position: relative; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0}
@@ -357,8 +344,8 @@
 .thinking-dots i:nth-child(3) {animation-delay: .3s}
 
 @keyframes scheduler-shimmer {
-  from {background-position: 100% 0}
-  to {background-position: 0 0}
+  0%, 100% {opacity: 1}
+  50% {opacity: .55}
 }
 @keyframes scheduler-breathe {
   0%, 100% {opacity: .18; transform: scale(.8)}
@@ -393,8 +380,4 @@
   .thinking-dots::before,
   .rail-task-state.running .state-label {animation: none}
   .thinking-dots::before {display: none}
-  .rail-task-state.running .state-label {
-    background: none;
-    -webkit-text-fill-color: currentColor;
-  }
 }

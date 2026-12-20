@@ -2,9 +2,9 @@
  * @fileoverview 页面层级路由转场动效推断与执行。
  */
 
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { motionReducedActive, motionSpeedValue } from './motionPrefs'
+import { motionReducedActive } from './motionPrefs'
 import { triggerCardStaggerMotion } from './cardMotion'
 
 export { triggerCardStaggerMotion } from './cardMotion'
@@ -51,54 +51,17 @@ export function routeDirection(from: string, to: string): NavDirection {
   return 'fade'
 }
 
-const DIRECTION_CLASS: Record<NavDirection, string> = {
-  forward: 'motion-nav-forward',
-  back: 'motion-nav-back',
-  fade: 'motion-nav-fade',
-}
-
-const ALL_CLASSES = ['motion-nav-forward', 'motion-nav-back', 'motion-nav-fade']
-
-let cleanupTimer: number | null = null
-
-function stopTransition(target: HTMLElement) {
-  if (cleanupTimer !== null) window.clearTimeout(cleanupTimer)
-  cleanupTimer = null
-  target.classList.remove(...ALL_CLASSES)
-}
-
-function playTransition(target: HTMLElement, className: string) {
-  stopTransition(target)
-  void target.offsetWidth
-  target.classList.add(className)
-  cleanupTimer = window.setTimeout(() => {
-    target.classList.remove(className)
-    cleanupTimer = null
-  }, 480 * motionSpeedValue())
-}
-
 /**
- * 给 #main-content 挂页面转场类，并调度卡片从左上角逐个错峰上浮。
- * - 系统「减少动效」或调试模拟开启时直接跳过；
+ * 路由切换时调度卡片从左上角逐个错峰上浮。
+ * - 系统「减少动效」或简约主题下直接跳过；
  * - 页面进入与异步数据挂载卡片时，依物理几何坐标逐个上浮；
  * - 用 useLayoutEffect 在绘制前挂类，避免闪帧。
  */
 export function usePageMotion() {
   const location = useLocation()
-  const previous = useRef<string | null>(null)
   useLayoutEffect(() => {
-    const pathname = location.pathname
     const target = document.getElementById('main-content')
-    const before = previous.current
-    previous.current = pathname
-    if (!target) return
-    if (motionReducedActive()) return
-
+    if (!target || motionReducedActive()) return
     triggerCardStaggerMotion(target)
-
-    if (before === null || before === pathname) return
-    const className = DIRECTION_CLASS[routeDirection(before, pathname)]
-    playTransition(target, className)
-    return () => stopTransition(target)
   }, [location.pathname])
 }

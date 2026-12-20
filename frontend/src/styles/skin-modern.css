@@ -53,7 +53,8 @@
   gap: 8px;
 }
 .monitor-panel .log-toolbar {display: flex; align-items: center; margin-left: auto; gap: 4px}
-.monitor-panel .log-panel {border: 0; border-radius: 0}
+/* 外层 .monitor-panel 已负责整块玻璃背景模糊，内嵌 .log-panel 不再叠第二层全屏 blur。 */
+.monitor-panel .log-panel {border: 0; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none}
 .monitor-panel .log-content {font-size: 12px; line-height: 1.8}
 .log-card {
   border-radius: var(--theme-radius-card, 12px);

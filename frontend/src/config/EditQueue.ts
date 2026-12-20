@@ -73,11 +73,6 @@ export class EditQueue {
     return () => { this.listeners.delete(listener) }
   }
 
-  /** 提交刚成功、还在静默期内：算作未到期。 */
-  private idle(edit: Edit) {
-    return edit.status === 'saved' && Date.now() - (edit.readyAt ?? 0) < SAVED_QUIET_MS
-  }
-
   /** 按当前条目算出最近一个到期时刻：静默期满并停留够时长后，自动清掉已保存条目。 */
   private schedule() {
     if (this.settleTimer) return
@@ -86,19 +81,26 @@ export class EditQueue {
     for (const edit of Object.values(this.state.edits)) {
       if (edit.status !== 'saved') continue
       const readyAt = edit.readyAt ?? now
-      due = Math.min(due, readyAt + (now - readyAt < SAVED_QUIET_MS ? SAVED_QUIET_MS : SAVED_VISIBLE_MS))
+      due = Math.min(due, readyAt + SAVED_QUIET_MS + SAVED_VISIBLE_MS)
     }
     if (due === Infinity) return
-    const wait = Math.max(0, due - Date.now())
+    const wait = Math.max(0, due - now)
     this.settleTimer = setTimeout(() => {
       this.settleTimer = undefined
+      const currentTime = Date.now()
       const edits = {...this.state.edits}
+      let changed = false
       for (const [path, edit] of Object.entries(edits)) {
-        if (edit.status !== 'saved' || this.idle(edit)) continue
-        if (Date.now() - (edit.readyAt ?? 0) >= SAVED_QUIET_MS + SAVED_VISIBLE_MS) delete edits[path]
+        if (edit.status !== 'saved') continue
+        if (currentTime - (edit.readyAt ?? 0) >= SAVED_QUIET_MS + SAVED_VISIBLE_MS) {
+          delete edits[path]
+          changed = true
+        }
       }
-      this.state = {...this.state, edits}
-      this.publish()
+      if (changed) {
+        this.state = {...this.state, edits}
+        this.publish()
+      }
       this.schedule()
     }, wait)
   }
